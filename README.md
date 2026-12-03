@@ -1,0 +1,121 @@
+# PORT AUTOMATION
+
+Ứng dụng desktop Python hỗ trợ tự động hóa một số thao tác trên cổng điện tử cảng. Giao diện điều khiển viết bằng Tkinter; thao tác website dùng Playwright và Chromium.
+
+## Cấu trúc và trách nhiệm từng file
+
+| File | Vai trò |
+|---|---|
+| `main.py` | Giao diện kết nối Google Sheets, tìm theo ngày/Booking, lọc cảng, chọn công việc và khởi chạy worker. |
+| `test.py` | Launcher tương thích, chuyển tiếp tới cùng giao diện trong `main.py`. |
+| `common/google_sheet.py` | OAuth Google Sheets, lưu/refresh token và đọc các cột cố định từ dòng 12. |
+| `automation/hict.py` | Quy trình HICT. Đăng nhập một lần rồi xử lý tuần tự các dòng được chọn, mỗi dòng tương ứng một container. |
+| `automation/port_2.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 2 chưa được triển khai. |
+| `automation/port_3.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 3 chưa được triển khai. |
+| `common/toolbar.py` | Lớp `FloatingToolbar`: giao diện PLAY / PAUSE / STOP, hiển thị trạng thái và chạy worker trong thread riêng. |
+| `common/helpers.py` | Các helper dùng chung: điền/chọn trường, checkpoint, chờ người dùng, xử lý can thiệp thủ công, chụp ảnh lỗi và theo dõi popup. |
+| `common/constants.py` | Thời hạn chờ mặc định của Playwright và độ trễ tìm kiếm danh sách. |
+| `config/hict_config.py` | URL HICT, thông tin đăng nhập và các giá trị mặc định của biểu mẫu; Booking/Container/ISO/Seal/Vessel lấy từ Sheet. |
+| `requirements.txt` | Khai báo Playwright và các thư viện Google Sheets OAuth/API. Tkinter thường được cung cấp cùng bản Python trên Windows. |
+| `automation/__init__.py`, `common/__init__.py`, `config/__init__.py` | Đánh dấu các thư mục là Python package và mô tả ngắn mục đích của từng package. |
+
+Các hàm Python có docstring giải thích mục đích, hành vi và một số trường hợp lỗi. Phần ghi chú trong từng file mô tả các quyết định quan trọng hơn; README này cung cấp bản đồ tổng thể thay vì lặp lại toàn bộ mã.
+
+## Luồng hoạt động
+
+1. Chạy `main.py`, nhập link Google Sheets và bấm **Kết nối Sheet**.
+2. Lần đầu, đăng nhập/ủy quyền trong trình duyệt Google. Token được lưu trong thư mục cấu hình người dùng để tái sử dụng khi còn hiệu lực.
+3. Ứng dụng tự chọn tab đầu tiên; có thể đổi tab trong danh sách. Dữ liệu bắt đầu từ dòng 12.
+4. Tìm theo ngày hoặc số Booking, lọc theo cảng nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**.
+5. Toolbar PLAY / PAUSE / STOP được mở. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra và tự bấm **Lưu** trên website. Sau đó bấm **PLAY** trên toolbar để worker tự bấm **Tạo mới** và điền container kế tiếp.
+6. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng, browser context và browser được đóng.
+
+## Điều khiển toolbar
+
+- **PLAY**: bắt đầu worker nếu chưa chạy; nếu worker đang chờ thì tiếp tục.
+- **PAUSE**: xóa cờ tiếp tục. Worker kiểm tra cờ tại checkpoint, do đó thao tác Playwright đang thực hiện có thể chưa dừng ngay lập tức.
+- **STOP**: đặt cờ dừng và đánh thức worker đang chờ. Worker thoát tại checkpoint tiếp theo; nếu Playwright đang chờ một thao tác, việc dừng có thể không tức thời.
+- Toolbar và worker giao tiếp qua `queue.Queue`; Tkinter đọc queue định kỳ để cập nhật trạng thái từ thread giao diện.
+
+Các helper `run_stage()` và `run_field()` bắt lỗi của một công đoạn/trường, báo yêu cầu xử lý thủ công rồi chờ PLAY. Chúng **không tự chạy lại action đã lỗi**. Nếu công đoạn hoặc trường của một dòng bị lỗi, worker dừng và không lưu dòng đó; kiểm tra trạng thái trên trang trước khi chạy lại.
+
+## Cài đặt trên Windows
+
+Mở PowerShell tại thư mục dự án:
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m playwright install chromium
+```
+
+## Thiết lập Google Sheets
+
+Trong Google Cloud Console, bật Google Sheets API, tạo OAuth Client ID loại **Desktop app**, tải tệp JSON và lưu thành `credentials.json` tại thư mục dự án. Có thể đặt đường dẫn khác bằng biến môi trường `GOOGLE_CLIENT_SECRETS`. Tài khoản Google dùng để ủy quyền cần có quyền xem spreadsheet.
+
+Token OAuth được lưu ngoài dự án tại `%APPDATA%\PortAutomation\google_token.json` trên Windows. Không đưa `credentials.json` hoặc token vào Git. Link spreadsheet có thể đặt trước bằng biến môi trường `GOOGLE_SHEET_URL`; nếu không, nhập trực tiếp vào giao diện.
+
+Mỗi tab dữ liệu được đọc cố định từ dòng 12, vùng cột `B:P`. Giữ các dữ liệu ở đúng cột:
+
+| Cột | Dữ liệu |
+| --- | --- |
+| B | Ngày |
+| E | MST |
+| G | Hãng tàu |
+| K | Booking |
+| L | Container |
+| M | Seal / Số chì |
+| N | Loại container |
+| O | VGM |
+| P | Cảng khai ePort |
+
+Booking và Container là dữ liệu bắt buộc. Cảng khai ePort được dùng để chọn quy trình cảng. Dòng nào không có cả Booking lẫn Container sẽ bị bỏ qua.
+
+## Thiết lập thông tin đăng nhập HICT
+
+Nên cung cấp mật khẩu bằng biến môi trường trong PowerShell:
+
+```powershell
+$env:HICT_PASSWORD="MAT_KHAU_CUA_BAN"
+```
+
+Tuỳ chọn thiết lập username:
+
+```powershell
+$env:HICT_USERNAME="0201816006"
+```
+
+Biến môi trường có hiệu lực trong cửa sổ PowerShell hiện tại.
+
+**Lưu ý bảo mật:** cấu hình hiện tại trong `config/hict_config.py` vẫn có một giá trị mật khẩu mặc định được ghi trực tiếp trong source. Nếu không đặt `HICT_PASSWORD`, chương trình sẽ dùng giá trị fallback đó; vì vậy kiểm tra mật khẩu rỗng trong `automation/hict.py` không bắt buộc biến môi trường trong trạng thái hiện tại. Không nên chia sẻ hoặc phát hành cấu hình này như hiện tại; cần xóa fallback và yêu cầu biến môi trường trước khi dùng thực tế.
+
+## Chạy ứng dụng
+
+```powershell
+.\.venv\Scripts\python.exe main.py
+```
+
+Kết nối Sheet, chọn tháng và các dòng cần chạy; sau đó dùng PLAY / PAUSE / STOP trên Toolbar.
+
+## Thêm quy trình cảng mới
+
+Tạo `automation/ten_cang.py`, `config/ten_cang_config.py`, viết hàm:
+
+```python
+def run(toolbar):
+    """Điểm vào của quy trình cảng; cập nhật trạng thái qua toolbar."""
+    ...
+```
+
+Sau đó thêm ánh xạ cảng trong `_port_group()` và worker trong `_run_selected_jobs()` tại `main.py`. Dùng các helper trong `common/helpers.py` nếu cần checkpoint, thao tác điền/chọn trường hoặc chờ người dùng.
+
+## Giới hạn và lưu ý vận hành
+
+- Cảng 2 và Cảng 3 hiện chưa có website, selector hoặc quy trình tự động hóa.
+- Quy trình HICT phụ thuộc selector và nhãn nút của website; cần kiểm tra thủ công từng bước trước khi sử dụng thật.
+- Không có chức năng vượt hoặc tự động nhập OTP. Nếu website yêu cầu OTP, người dùng phải xác thực trên trình duyệt.
+- Các helper chọn danh sách hiện bấm kết quả đầu tiên đang hiển thị; cần xác nhận đó là giá trị đúng.
+- Popup/dialog được phát hiện để báo trạng thái, nhưng chương trình không tự xử lý hoặc đóng chúng.
+- Nếu thao tác **Lưu** timeout, kiểm tra kết quả trên website trước khi chạy lại để tránh đăng ký trùng.
+- Booking, Container và các trường ISO/Seal/Vessel được đọc từ Sheet đã chọn. Các giá trị HICT còn lại như phương án hạ, đại lý, cảng đi/đến và trọng lượng vẫn dùng mặc định trong `config/hict_config.py`.
+- Tự động hóa HICT hiện được cấu hình; Cảng 2 và Cảng 3 vẫn là placeholder.

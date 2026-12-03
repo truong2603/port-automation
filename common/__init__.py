@@ -1,0 +1,1 @@
+"""Các tiện ích dùng chung cho giao diện và quy trình tự động hóa."""
