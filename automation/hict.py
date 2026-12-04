@@ -4,7 +4,7 @@ from common.constants import TIMEOUT
 from common.helpers import (
     StopRequested, wait_for_user, post_status,
     fill_if_empty, fill_always, kilograms_to_tons, select_if_empty,
-    select_port_if_needed,
+    select_port_if_needed, fill_force,
     check_if_needed, install_popup_watchers, run_field, run_stage,
 )
 
@@ -25,7 +25,12 @@ def open_registration(page):
     page.wait_for_load_state("domcontentloaded")
 
 def customer_information(page, jobs, toolbar):
+    if not jobs:
+        raise ValueError("Chưa có container nào được chọn.")
+
     fill_if_empty(page.locator("#CUS_TAXFILENO"), jobs[0]["mst"])
+    fill_force(page.locator("#ITEM_COUNT"), len(jobs))
+
     page.locator(".panel-body > div:nth-child(3)").first.click()
     wait_for_user(
         toolbar,
@@ -128,6 +133,61 @@ def container_fields(page, toolbar, job):
             return False
     return True
 
+def save_container(page, toolbar):
+    page.get_by_role("button", name="Lưu", exact=True).click()
+    ok_button = page.get_by_role("button", name="ok")
+    ok_button.wait_for(state="visible", timeout=TIMEOUT)
+    page.get_by_role("button", name="ok").click()
+    ok_button.wait_for(state="hidden", timeout=TIMEOUT)
+    # Release the pause raised by the watcher for this expected success popup.
+    toolbar.resume_event.set()
+
+def declare_customs(page, toolbar, job, update_all):
+    """Khai báo số quản lý cho container và cập nhật hàng loạt nếu cần."""
+
+    close_button = page.get_by_role("button", name="Đóng")
+    close_button.wait_for(state="visible", timeout=TIMEOUT)
+    close_button.click()
+
+    post_status(toolbar, "Đang mở tác vụ khai báo tờ khai hải quan...")
+    customs_button = page.get_by_role(
+        "button",
+        name="Khai báo tờ khai/Số quản lý h",
+        exact=False,
+    )
+    customs_button.wait_for(state="visible", timeout=TIMEOUT)
+    customs_button.click()
+    page.get_by_role("tablist").get_by_text("Số quản lý hàng hóa").click()
+    
+    # page.get_by_role("button", name="Thêm mới").click()
+    page.get_by_role("button", name="Thêm mới").click()
+    page.locator("#CustomsCntrCargoItemNoCreate").click()
+    page.get_by_text(job["container"], exact=True).click()
+    page.get_by_role("button", name="Select").click()
+    booking_field = page.locator("#CustomsCntrCargoBookNoCreate")
+    booking_field.click()
+    booking_field.press("ControlOrMeta+c")
+    customs_id_field = page.locator("#CustomsCntrCargoIdCreate")
+    customs_id_field.click()
+    customs_id_field.fill(str(job["booking"]))
+
+    wait_for_user(
+        toolbar,
+        "Kiểm tra thông tin khai báo hải quan. Nhấn PLAY để xác nhận lưu.",
+    )
+    page.get_by_role("button", name="Lưu", exact=True).click()
+
+    if update_all:
+        page.get_by_role("button", name="Cập nhật hàng loạt", exact=True).click()
+        page.get_by_role("button", name="Xác nhận", exact=True).click()
+
+    ok_button = page.get_by_role("button", name="ok")
+    ok_button.wait_for(state="visible", timeout=TIMEOUT)
+    ok_button.click()
+    page.get_by_role("button", name="Đóng").click()
+    page.get_by_role("button", name="Quay về lô đăng ký").click()
+    post_status(toolbar, "Đã lưu khai báo tờ khai hải quan.")
+
 def run(toolbar, jobs):
     try:
         with sync_playwright() as p:
@@ -151,16 +211,6 @@ def run(toolbar, jobs):
                     raise RuntimeError("Không thể lưu thông tin khách hàng.")
 
                 for index, job in enumerate(jobs, start=1):
-                    if index > 1 and not run_stage(
-                        page,
-                        toolbar,
-                        "Tạo biểu mẫu container mới",
-                        lambda: page.get_by_role(
-                            "button", name="Tạo mới", exact=True
-                        ).click(),
-                    ):
-                        raise RuntimeError("Không thể tạo biểu mẫu container mới.")
-
                     post_status(
                         toolbar,
                         f"Đang xử lý {index}/{len(jobs)}: {job['container']} "
@@ -172,12 +222,41 @@ def run(toolbar, jobs):
                         )
                     wait_for_user(
                         toolbar,
-                        f"Kiểm tra container {job['container']}, tự bấm Lưu trên "
-                        "website, rồi nhấn PLAY để tiếp tục.",
+                        f"Kiểm tra thông tin container {job['container']}. "
+                        "Nhấn PLAY để tự động lưu và tiếp tục.",
                     )
+                    if not run_stage(
+                        page,
+                        toolbar,
+                        f"Lưu container {job['container']}",
+                        lambda: save_container(page, toolbar),
+                    ):
+                        raise RuntimeError(
+                            f"Không thể lưu container {job['container']}."
+                        )
+                    if index < len(jobs) and not run_stage(
+                        page,
+                        toolbar,
+                        "Tạo biểu mẫu container mới",
+                        lambda: page.get_by_role(
+                            "button", name="Tạo mới"
+                        ).click(),
+                    ):
+                        raise RuntimeError("Không thể tạo biểu mẫu container mới.")
+
+                if not run_stage(
+                    page,
+                    toolbar,
+                    "Khai báo tờ khai / Số quản lý hải quan",
+                    lambda: declare_customs(
+                        page, toolbar, jobs[-1], update_all=len(jobs) > 1
+                    ),
+                ):
+                    raise RuntimeError("Không hoàn tất khai báo tờ khai hải quan.")
                 post_status(
                     toolbar,
-                    f"Đã xử lý xong {len(jobs)} container. Nhấn STOP để đóng trình duyệt.",
+                    f"Đã xử lý xong {len(jobs)} container và khai báo hải quan. "
+                    "Nhấn STOP để đóng trình duyệt.",
                 )
                 while not toolbar.stop_event.wait(0.2):
                     pass

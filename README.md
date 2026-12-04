@@ -27,8 +27,9 @@ Các hàm Python có docstring giải thích mục đích, hành vi và một s�
 2. Lần đầu, đăng nhập/ủy quyền trong trình duyệt Google. Token được lưu trong thư mục cấu hình người dùng để tái sử dụng khi còn hiệu lực.
 3. Ứng dụng tự chọn tab đầu tiên; có thể đổi tab trong danh sách. Dữ liệu bắt đầu từ dòng 12.
 4. Tìm theo ngày hoặc số Booking, lọc theo cảng nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**.
-5. Toolbar PLAY / PAUSE / STOP được mở. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra và tự bấm **Lưu** trên website. Sau đó bấm **PLAY** trên toolbar để worker tự bấm **Tạo mới** và điền container kế tiếp.
-6. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng/đóng toolbar, browser context và browser được đóng, giao diện chọn công việc hiện lại để chọn một lượt khác mà không cần khởi động lại project.
+5. Toolbar PLAY / PAUSE / STOP được mở. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra. Nhấn **PLAY** để worker tự lưu và đóng thông báo **OK**; nếu còn container trong danh sách, worker tự tạo biểu mẫu mới và tiếp tục.
+6. Sau khi lưu container cuối, worker mở tab **Số quản lý hàng hóa** và tạo khai báo. Người dùng kiểm tra rồi nhấn **PLAY** để lưu; nếu có nhiều container, worker chọn **Cập nhật hàng loạt** và **Xác nhận**, sau đó đóng thông báo thành công và quay về lô đăng ký.
+7. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng/đóng toolbar, browser context và browser được đóng, giao diện chọn công việc hiện lại để chọn một lượt khác mà không cần khởi động lại project.
 
 Các trường đã có giá trị được giữ nguyên, ngoại trừ VGM luôn được nhập lại sau khi đổi từ kg sang tấn và làm tròn một chữ số thập phân. Cảng đi/đến chỉ được giữ nguyên nếu giá trị có chữ; nếu không, worker xóa nội dung và tìm lại. Khi tìm Cảng đi, Cảng đến hoặc Tên tàu, worker chờ một giây để danh sách kết quả cập nhật trước khi chọn.
 

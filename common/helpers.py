@@ -87,6 +87,25 @@ def fill_if_empty(locator, value, timeout=TIMEOUT):
     locator.fill(str(value))
     return True
 
+def fill_force(locator, value, timeout=TIMEOUT):
+    """Luôn xóa dữ liệu hiện tại và điền giá trị mới.
+
+    Args:
+        locator: Locator Playwright của trường cần điền.
+        value: Giá trị mới cần nhập.
+        timeout: Thời hạn chờ hiển thị, mili giây.
+
+    Returns:
+        True nếu điền thành công.
+
+    Raises:
+        Playwright exception nếu locator không hiển thị
+        hoặc thao tác fill thất bại.
+    """
+    locator.wait_for(state="visible", timeout=timeout)
+    locator.fill(str(value), timeout=timeout)
+    return True
+
 def fill_always(locator, value, timeout=TIMEOUT):
     """Chờ locator hiển thị rồi ghi đè nội dung bằng giá trị được cung cấp.
 
