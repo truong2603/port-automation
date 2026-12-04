@@ -1,18 +1,27 @@
 import unittest
+from unittest.mock import Mock, patch
 
-from common.google_sheet import extract_spreadsheet_id, parse_sheet_values
+from common.google_sheet import (
+    _is_yellow_background,
+    extract_spreadsheet_id,
+    parse_sheet_values,
+    read_month_jobs,
+)
 
 
 class GoogleSheetParsingTests(unittest.TestCase):
     def test_reads_requested_fields_from_columns_starting_at_row_12(self):
         jobs = parse_sheet_values([
-            ["2026-12-03", "", "", "0123456789", "", "ONE", "", "", "",
-             "BOOK-1\nExtra note", "CONT-1", "SEAL-1", "40HC", "22000", "HICT"],
+            ["2026-12-03", "CUSTOMER-1", "", "0123456789", "", "ONE", "", "", "",
+             "BOOK-1\nExtra note", "CONT-1", "SEAL-1", "40HC", "22000", "HICT",
+             "DRIVER-1", "", "TRANSIT-PORT", "DESTINATION-PORT",
+             "SHIP-NAME-1", "VOYAGE-1"],
         ])
 
         self.assertEqual(len(jobs), 1)
         self.assertEqual(jobs[0]["row_number"], 12)
         self.assertEqual(jobs[0]["date"], "2026-12-03")
+        self.assertEqual(jobs[0]["customer"], "CUSTOMER-1")
         self.assertEqual(jobs[0]["mst"], "0123456789")
         self.assertEqual(jobs[0]["vessel"], "ONE")
         self.assertEqual(jobs[0]["booking"], "BOOK-1")
@@ -23,6 +32,11 @@ class GoogleSheetParsingTests(unittest.TestCase):
         self.assertEqual(jobs[0]["vgm"], "22000")
         self.assertEqual(jobs[0]["eport"], "HICT")
         self.assertEqual(jobs[0]["port"], "HICT")
+        self.assertEqual(jobs[0]["driver"], "DRIVER-1")
+        self.assertEqual(jobs[0]["port_transship"], "TRANSIT-PORT")
+        self.assertEqual(jobs[0]["port_to"], "DESTINATION-PORT")
+        self.assertEqual(jobs[0]["ship_name"], "SHIP-NAME-1")
+        self.assertEqual(jobs[0]["voyage"], "VOYAGE-1")
         self.assertEqual(jobs[0]["notes"], "Extra note")
 
     def test_skips_rows_without_booking_and_container(self):
@@ -33,6 +47,57 @@ class GoogleSheetParsingTests(unittest.TestCase):
 
         self.assertEqual(len(jobs), 1)
         self.assertEqual(jobs[0]["row_number"], 13)
+
+    def test_marks_yellow_rows_as_completed(self):
+        jobs = parse_sheet_values(
+            [
+                ["", "", "", "", "", "", "", "", "", "", "CONT-1"],
+                ["", "", "", "", "", "", "", "", "", "", "CONT-2"],
+            ],
+            completed_rows=[True, False],
+        )
+
+        self.assertEqual(jobs[0]["status"], "Hoàn thành")
+        self.assertEqual(jobs[1]["status"], "")
+
+    def test_detects_yellow_but_not_white_or_pink_backgrounds(self):
+        self.assertTrue(_is_yellow_background({"red": 1, "green": 0.95, "blue": 0.8}))
+        self.assertFalse(_is_yellow_background({"red": 1, "green": 1, "blue": 1}))
+        self.assertFalse(_is_yellow_background({"red": 1, "green": 0.78, "blue": 0.81}))
+
+    def test_reads_yellow_format_from_google_sheets(self):
+        service = Mock()
+        spreadsheet_api = service.spreadsheets.return_value
+        formatted_row = [""] * 14
+        formatted_row[10] = "CONT-1"
+        formatted_row[13] = "10,100"
+        spreadsheet_api.values.return_value.get.return_value.execute.return_value = {
+            "values": [formatted_row]
+        }
+        cells = [{} for _ in range(14)]
+        cells[0] = {
+            "effectiveFormat": {
+                "backgroundColor": {"red": 1, "green": 1, "blue": 0}
+            }
+        }
+        cells[13] = {"effectiveValue": {"numberValue": 10100}}
+        spreadsheet_api.get.return_value.execute.return_value = {
+            "sheets": [{
+                "data": [{
+                    "rowData": [{"values": cells}]
+                }]
+            }]
+        }
+        with patch("common.google_sheet._authorized_service", return_value=service):
+            jobs = read_month_jobs("sheet-id", "December")
+
+        self.assertEqual(jobs[0]["status"], "Hoàn thành")
+        self.assertEqual(jobs[0]["vgm"], "10100")
+        self.assertEqual(
+            spreadsheet_api.get.call_args.kwargs["ranges"],
+            ["'December'!B12:V12"],
+        )
+        self.assertTrue(spreadsheet_api.get.call_args.kwargs["includeGridData"])
 
     def test_extracts_id_from_google_sheet_url_or_raw_id(self):
         self.assertEqual(

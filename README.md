@@ -6,16 +6,16 @@
 
 | File | Vai trò |
 |---|---|
-| `main.py` | Giao diện kết nối Google Sheets, tìm theo ngày/Booking, lọc cảng, chọn công việc và khởi chạy worker. |
+| `main.py` | Giao diện kết nối Google Sheets, tìm theo ngày/Booking/Container, lọc cảng, chọn công việc và khởi chạy worker. |
 | `test.py` | Launcher tương thích, chuyển tiếp tới cùng giao diện trong `main.py`. |
 | `common/google_sheet.py` | OAuth Google Sheets, lưu/refresh token và đọc các cột cố định từ dòng 12. |
-| `automation/hict.py` | Quy trình HICT. Đăng nhập một lần rồi xử lý tuần tự các dòng được chọn, mỗi dòng tương ứng một container. |
+| `automation/hict.py` | Quy trình HICT. Đăng nhập một lần rồi xử lý tuần tự các dòng được chọn; trường đã có dữ liệu được giữ nguyên. |
 | `automation/port_2.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 2 chưa được triển khai. |
 | `automation/port_3.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 3 chưa được triển khai. |
 | `common/toolbar.py` | Lớp `FloatingToolbar`: giao diện PLAY / PAUSE / STOP, hiển thị trạng thái và chạy worker trong thread riêng. |
 | `common/helpers.py` | Các helper dùng chung: điền/chọn trường, checkpoint, chờ người dùng, xử lý can thiệp thủ công, chụp ảnh lỗi và theo dõi popup. |
 | `common/constants.py` | Thời hạn chờ mặc định của Playwright và độ trễ tìm kiếm danh sách. |
-| `config/hict_config.py` | URL HICT, thông tin đăng nhập và các giá trị mặc định của biểu mẫu; Booking/Container/ISO/Seal/Vessel lấy từ Sheet. |
+| `config/hict_config.py` | URL HICT, thông tin đăng nhập và các giá trị mặc định của biểu mẫu. |
 | `requirements.txt` | Khai báo Playwright và các thư viện Google Sheets OAuth/API. Tkinter thường được cung cấp cùng bản Python trên Windows. |
 | `automation/__init__.py`, `common/__init__.py`, `config/__init__.py` | Đánh dấu các thư mục là Python package và mô tả ngắn mục đích của từng package. |
 
@@ -28,7 +28,9 @@ Các hàm Python có docstring giải thích mục đích, hành vi và một s�
 3. Ứng dụng tự chọn tab đầu tiên; có thể đổi tab trong danh sách. Dữ liệu bắt đầu từ dòng 12.
 4. Tìm theo ngày hoặc số Booking, lọc theo cảng nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**.
 5. Toolbar PLAY / PAUSE / STOP được mở. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra và tự bấm **Lưu** trên website. Sau đó bấm **PLAY** trên toolbar để worker tự bấm **Tạo mới** và điền container kế tiếp.
-6. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng, browser context và browser được đóng.
+6. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng/đóng toolbar, browser context và browser được đóng, giao diện chọn công việc hiện lại để chọn một lượt khác mà không cần khởi động lại project.
+
+Các trường đã có giá trị được giữ nguyên, ngoại trừ VGM luôn được nhập lại sau khi đổi từ kg sang tấn và làm tròn một chữ số thập phân. Cảng đi/đến chỉ được giữ nguyên nếu giá trị có chữ; nếu không, worker xóa nội dung và tìm lại. Khi tìm Cảng đi, Cảng đến hoặc Tên tàu, worker chờ một giây để danh sách kết quả cập nhật trước khi chọn.
 
 ## Điều khiển toolbar
 
@@ -55,21 +57,27 @@ Trong Google Cloud Console, bật Google Sheets API, tạo OAuth Client ID loạ
 
 Token OAuth được lưu ngoài dự án tại `%APPDATA%\PortAutomation\google_token.json` trên Windows. Không đưa `credentials.json` hoặc token vào Git. Link spreadsheet có thể đặt trước bằng biến môi trường `GOOGLE_SHEET_URL`; nếu không, nhập trực tiếp vào giao diện.
 
-Mỗi tab dữ liệu được đọc cố định từ dòng 12, vùng cột `B:P`. Giữ các dữ liệu ở đúng cột:
+Mỗi tab dữ liệu được đọc cố định từ dòng 12, vùng cột `B:V`. Giữ các dữ liệu ở đúng cột:
 
 | Cột | Dữ liệu |
 | --- | --- |
 | B | Ngày |
+| C | Khách hàng |
 | E | MST |
 | G | Hãng tàu |
 | K | Booking |
 | L | Container |
 | M | Seal / Số chì |
 | N | Loại container |
-| O | VGM |
+| O | VGM (kg; tự đổi sang tấn khi nhập HICT) |
 | P | Cảng khai ePort |
+| Q | Lái xe |
+| S | Cảng transship |
+| T | Cảng đích |
+| U | Tên tàu |
+| V | Chuyến tàu |
 
-Booking và Container là dữ liệu bắt buộc. Cảng khai ePort được dùng để chọn quy trình cảng. Dòng nào không có cả Booking lẫn Container sẽ bị bỏ qua.
+Booking và Container là dữ liệu bắt buộc. Cảng khai ePort được dùng để chọn quy trình cảng. Dòng nào không có cả Booking lẫn Container sẽ bị bỏ qua. Có thể tìm theo ngày, Booking hoặc Container; dòng có ô nền vàng trong vùng dữ liệu sẽ được đánh dấu **Hoàn thành**.
 
 ## Thiết lập thông tin đăng nhập HICT
 

@@ -17,15 +17,8 @@ DATA = {
     # Lưu ý: hiện có fallback mật khẩu ghi trực tiếp trong source.
     # Biến HICT_PASSWORD sẽ thay thế fallback nếu được thiết lập.
     "password": os.getenv("HICT_PASSWORD", "Hict@123"),
-    # Mã số thuế dùng ở phần thông tin khách hàng.
-    "tax_code": "2803123718",
+    
     # Giá trị HICT mặc định; có thể chỉnh sau khi cần.
     "operation": "HBCX - HẠ BÃI CHỜ XUẤT TÀU",
-    "agent_search": "zim",
-    "port_from_search": "los",
-    "port_to_search": "los",
-    # Nơi xác nhận và giá trị trọng lượng.
     "certified_place": "CHUHANG",
-    "max_gross": "32.5",
-    "gross_weight": "9.6",
 }

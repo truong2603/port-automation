@@ -9,11 +9,11 @@ from urllib.parse import parse_qs, urlparse
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# Đọc từ cột B đến P, nên các vị trí dưới đây tính từ B (B=0, C=1, ... P=14).
-# Dòng bắt đầu là 12: B ngày, E MST, G hãng tàu, K booking, L cont,
-# M seal, N loại cont, O VGM, P cảng ePort.
+# Đọc từ cột B đến V, nên các vị trí dưới đây tính từ B (B=0, C=1, ... V=20).
+# Dòng bắt đầu là 12.
 SHEET_FIELDS = {
     "date": 0,
+    "customer": 1,
     "mst": 3,
     "vessel": 5,
     "booking": 9,
@@ -22,6 +22,11 @@ SHEET_FIELDS = {
     "type_cont": 12,
     "vgm": 13,
     "eport": 14,
+    "driver": 15,
+    "port_transship": 17,
+    "port_to": 18,
+    "ship_name": 19,
+    "voyage": 20,
 }
 
 
@@ -43,11 +48,27 @@ def extract_spreadsheet_id(url_or_id):
     return value
 
 
-def parse_sheet_values(values):
-    """Chuyển các hàng trong vùng B12:P thành danh sách công việc."""
+def _is_yellow_background(color):
+    if not color:
+        return False
+    red = color.get("red", 0)
+    green = color.get("green", 0)
+    blue = color.get("blue", 0)
+    return (
+        red >= 0.85
+        and green >= 0.7
+        and blue <= 0.82
+        and red >= green >= blue
+        and red - green <= 0.3
+    )
+
+
+def parse_sheet_values(values, completed_rows=None):
+    """Chuyển các hàng trong vùng B12:V thành danh sách công việc."""
     if not values:
         return []
 
+    completed_rows = completed_rows or []
     jobs = []
     for row_number, row in enumerate(values, start=12):
         def cell(field):
@@ -64,6 +85,7 @@ def parse_sheet_values(values):
         job = {
             "row_number": row_number,
             "date": cell("date"),
+            "customer": cell("customer"),
             "mst": cell("mst"),
             "vessel": cell("vessel"),
             "booking": booking,
@@ -76,6 +98,15 @@ def parse_sheet_values(values):
             # main.py dùng port để lọc và chọn quy trình cảng.
             "eport": eport,
             "port": eport,
+            "driver": cell("driver"),
+            "port_transship": cell("port_transship"),
+            "port_to": cell("port_to"),
+            "ship_name": cell("ship_name"),
+            "voyage": cell("voyage"),
+            "status": "Hoàn thành" if (
+                row_number - 12 < len(completed_rows)
+                and completed_rows[row_number - 12]
+            ) else "",
             "notes": "\n".join(booking_lines[1:]),
         }
         if job["booking"] or job["container"]:
@@ -151,13 +182,60 @@ def list_month_sheets(url_or_id):
 
 
 def read_month_jobs(spreadsheet_id, sheet_title):
-    """Đọc các cột B:P, bắt đầu từ dòng 12, rồi chuyển thành công việc."""
+    """Đọc các cột B:V, bắt đầu từ dòng 12, rồi chuyển thành công việc."""
     service = _authorized_service()
     escaped_title = sheet_title.replace("'", "''")
     result = service.spreadsheets().values().get(
         spreadsheetId=spreadsheet_id,
-        range=f"'{escaped_title}'!B12:P",
+        range=f"'{escaped_title}'!B12:V",
         valueRenderOption="FORMATTED_VALUE",
     ).execute()
-    # print(result.get("values", []))
-    return parse_sheet_values(result.get("values", []))
+    values = result.get("values", [])
+    if not values:
+        return []
+
+    last_row = 11 + len(values)
+    formatting_result = service.spreadsheets().get(
+        spreadsheetId=spreadsheet_id,
+        ranges=[f"'{escaped_title}'!B12:V{last_row}"],
+        includeGridData=True,
+        fields=(
+            "sheets(data(rowData(values("
+            "effectiveValue(numberValue,stringValue),"
+            "effectiveFormat(backgroundColor,backgroundColorStyle),"
+            "userEnteredFormat(backgroundColor,backgroundColorStyle)"
+            "))))"
+        ),
+    ).execute()
+    row_data = []
+    for sheet in formatting_result.get("sheets", []):
+        for grid in sheet.get("data", []):
+            row_data.extend(grid.get("rowData", []))
+
+    completed_rows = []
+    for row_index in range(len(values)):
+        cells = row_data[row_index].get("values", []) if row_index < len(row_data) else []
+        vgm_index = SHEET_FIELDS["vgm"]
+        if vgm_index < len(cells):
+            raw_vgm = cells[vgm_index].get("effectiveValue", {}).get("numberValue")
+            if raw_vgm is not None:
+                while len(values[row_index]) <= vgm_index:
+                    values[row_index].append("")
+                values[row_index][vgm_index] = str(raw_vgm)
+
+        is_completed = False
+        for cell in cells:
+            for format_name in ("effectiveFormat", "userEnteredFormat"):
+                cell_format = cell.get(format_name, {})
+                color = cell_format.get("backgroundColor")
+                if _is_yellow_background(color):
+                    is_completed = True
+                    break
+                color_style = cell_format.get("backgroundColorStyle", {})
+                if _is_yellow_background(color_style.get("rgbColor")):
+                    is_completed = True
+                    break
+            if is_completed:
+                break
+        completed_rows.append(is_completed)
+    return parse_sheet_values(values, completed_rows)

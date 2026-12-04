@@ -1,5 +1,6 @@
 """PORT AUTOMATION desktop interface for selecting Google Sheets jobs."""
 
+import math
 import os
 import tkinter as tk
 from datetime import datetime
@@ -13,6 +14,82 @@ from config.hict_config import DATA
 
 PORT_FILTERS = ("Tất cả", "HICT", "Cảng 2", "Cảng 3")
 DATE_FORMATS = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y", "%d/%m/%y")
+DEFAULT_SHEET_URL = (
+    "https://docs.google.com/spreadsheets/d/1QKWLK7m7F3JmHQ8calLS42gok_EyeQUHHt9yVPfv_Qg/"
+    "edit?gid=847438144#gid=847438144"
+)
+
+
+class RoundedInput(tk.Canvas):
+    """Input widget with a lightweight rounded outline."""
+
+    def __init__(self, parent, textvariable, canvas_width=240):
+        super().__init__(
+            parent,
+            width=canvas_width,
+            height=42,
+            background="#FFFFFF",
+            borderwidth=0,
+            highlightthickness=0,
+        )
+        self._focused = False
+        self.entry = tk.Entry(
+            self,
+            textvariable=textvariable,
+            relief="flat",
+            borderwidth=0,
+            highlightthickness=0,
+            background="#FFFFFF",
+            foreground="#263746",
+            insertbackground="#159AA5",
+            font=("Segoe UI", 10),
+        )
+        self.entry.bind("<FocusIn>", self._focus_in)
+        self.entry.bind("<FocusOut>", self._focus_out)
+        self.bind("<Configure>", self._draw_field)
+        self._draw_field()
+
+    def _focus_in(self, _event):
+        self._focused = True
+        self._draw_field()
+
+    def _focus_out(self, _event):
+        self._focused = False
+        self._draw_field()
+
+    def _draw_field(self, _event=None):
+        width = max(self.winfo_width(), 2)
+        height = max(self.winfo_height(), 2)
+        radius = min(7, height / 2, width / 2)
+        points = []
+        corners = (
+            (radius, radius, 180),
+            (width - radius, radius, 270),
+            (width - radius, height - radius, 0),
+            (radius, height - radius, 90),
+        )
+        for center_x, center_y, start_angle in corners:
+            for step in range(7):
+                angle = math.radians(start_angle + step * 15)
+                points.extend((
+                    center_x + radius * math.cos(angle),
+                    center_y + radius * math.sin(angle),
+                ))
+        self.delete("field-outline")
+        self.create_polygon(
+            points,
+            fill="#FFFFFF",
+            outline="#159AA5" if self._focused else "#C7D2D9",
+            width=2,
+            tags="field-outline",
+        )
+        self.tag_lower("field-outline")
+        self.entry.place(
+            x=11,
+            y=7,
+            width=max(width - 22, 1),
+            height=max(height - 14, 1),
+        )
 
 
 def _normalize_search_date(value):
@@ -92,20 +169,23 @@ class SheetJobSelector:
     def __init__(self):
         self.root = tk.Tk()
         self.root.title("PORT AUTOMATION - Google Sheets")
-        self.root.geometry("1240x800")
-        self.root.minsize(1020, 680)
+        self.root.minsize(800, 600)
         self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
+        self.root.after_idle(lambda: self.root.state("zoomed"))
         self._configure_styles()
 
         self.spreadsheet_id = None
         self.jobs = []
         self.selected_rows = set()
         self.visible_jobs = []
-        self.sheet_url = tk.StringVar(value=os.getenv("GOOGLE_SHEET_URL", ""))
+        self.sheet_url = tk.StringVar(
+            value=os.getenv("GOOGLE_SHEET_URL", DEFAULT_SHEET_URL)
+        )
         self.month = tk.StringVar()
         self.port_filter = tk.StringVar(value="Tất cả")
         self.search_date = tk.StringVar()
         self.search_booking = tk.StringVar()
+        self.search_container = tk.StringVar()
         self._build_interface()
 
     def _configure_styles(self):
@@ -113,102 +193,107 @@ class SheetJobSelector:
         if "clam" in style.theme_names():
             style.theme_use("clam")
 
-        self.root.configure(bg="#FFF8F1")
-        style.configure("App.TFrame", background="#FFFFFF")
+        self.root.configure(bg="#F3F6F8")
+        style.configure("App.TFrame", background="#F3F6F8")
+        style.configure("Inner.TFrame", background="#FFFFFF")
         style.configure(
             "Card.TFrame",
             background="#FFFFFF",
-            bordercolor="#F4DDC7",
+            bordercolor="#E5EAEE",
             relief="solid",
             borderwidth=1,
         )
         style.configure(
             "Card.TLabel",
             background="#FFFFFF",
-            foreground="#493629",
+            foreground="#52616D",
             font=("Segoe UI", 10),
         )
         style.configure(
             "SectionTitle.TLabel",
             background="#FFFFFF",
-            foreground="#493629",
-            font=("Segoe UI", 11, "bold"),
+            foreground="#263746",
+            font=("Segoe UI", 12, "bold"),
         )
         style.configure(
             "TEntry",
-            padding=9,
-            fieldbackground="#FFFCF8",
-            foreground="#493629",
-            insertcolor="#493629",
+            padding=8,
+            fieldbackground="#FFFFFF",
+            foreground="#263746",
+            insertcolor="#159AA5",
+            bordercolor="#D9E1E7",
         )
         style.configure(
             "TCombobox",
-            padding=6,
-            fieldbackground="#FFFCF8",
-            background="#FFF1E3",
-            foreground="#493629",
-            arrowcolor="#B87443",
+            padding=8,
+            fieldbackground="#FFFFFF",
+            background="#FFFFFF",
+            foreground="#263746",
+            arrowcolor="#607784",
+            bordercolor="#C7D2D9",
+            borderwidth=1,
+            relief="flat",
         )
         style.map(
             "TCombobox",
-            fieldbackground=[("readonly", "#FFFCF8"), ("focus", "#FFFFFF")],
-            background=[("readonly", "#FFF1E3"), ("active", "#FFE6D0")],
-            foreground=[("readonly", "#493629")],
+            fieldbackground=[("readonly", "#FFFFFF"), ("focus", "#FFFFFF")],
+            background=[("readonly", "#FFFFFF"), ("active", "#F5FAFB")],
+            foreground=[("readonly", "#263746")],
         )
         style.configure(
             "TButton",
-            padding=(13, 9),
+            padding=(15, 10),
             font=("Segoe UI", 9, "bold"),
-            background="#FFF1E3",
-            foreground="#80512F",
+            background="#F1F5F7",
+            foreground="#415563",
             borderwidth=0,
         )
         style.map(
             "TButton",
-            background=[("active", "#FFE2C6")],
-            foreground=[("disabled", "#C7A58B")],
+            background=[("active", "#E6EEF1")],
+            foreground=[("disabled", "#A9B4BB")],
         )
         style.configure(
             "Accent.TButton",
-            background="#F39A55",
+            background="#159AA5",
             foreground="#FFFFFF",
         )
         style.map(
             "Accent.TButton",
-            background=[("active", "#E98B43"), ("disabled", "#F5CEAE")],
+            background=[("active", "#10838D"), ("disabled", "#A9D7DB")],
             foreground=[("disabled", "#FFFFFF")],
         )
         style.configure(
             "Treeview",
             background="#FFFFFF",
             fieldbackground="#FFFFFF",
-            foreground="#493629",
-            rowheight=38,
+            foreground="#344955",
+            rowheight=40,
             font=("Segoe UI", 10),
-            bordercolor="#F4DDC7",
+            bordercolor="#E5EAEE",
         )
         style.configure(
             "Treeview.Heading",
-            background="#FFF3E8",
-            foreground="#67472F",
+            background="#F7F9FA",
+            foreground="#52616D",
             font=("Segoe UI", 9, "bold"),
-            padding=(10, 11),
+            padding=(10, 12),
         )
-        style.map("Treeview.Heading", background=[("active", "#FFE6D0")])
+        style.map("Treeview.Heading", background=[("active", "#EFF5F6")])
         for orientation in ("Vertical", "Horizontal"):
             style.configure(
                 f"Slim.{orientation}.TScrollbar",
                 width=7,
                 arrowsize=8,
-                background="#FFE6D0",
-                troughcolor="#FFF8F1",
-                bordercolor="#FFF8F1",
-                arrowcolor="#B87443",
+                background="#DCE5E9",
+                troughcolor="#F3F6F8",
+                bordercolor="#F3F6F8",
+                arrowcolor="#71838D",
                 relief="flat",
             )
             style.map(
                 f"Slim.{orientation}.TScrollbar",
-                background=[("active", "#FFD7B5"), ("pressed", "#F7C69D")],
+                background=[("active", "#C6D5DB"), ("pressed", "#B6C8CF")],
             )
 
     def _build_interface(self):
@@ -216,33 +301,41 @@ class SheetJobSelector:
         root.columnconfigure(0, weight=1)
         root.rowconfigure(0, weight=1)
 
-        content = ttk.Frame(root, style="App.TFrame", padding=(32, 22, 32, 20))
+        content = ttk.Frame(root, style="App.TFrame", padding=(28, 20, 28, 20))
         content.grid(row=0, column=0, sticky="nsew")
         content.columnconfigure(0, weight=1)
         content.rowconfigure(2, weight=1)
 
-        connection = ttk.Frame(content, style="Card.TFrame", padding=16)
-        connection.grid(row=0, column=0, sticky="ew", pady=(0, 12))
-        connection.columnconfigure(1, weight=1)
+        connection = ttk.Frame(content, style="Card.TFrame", padding=(20, 16))
+        connection.grid(row=0, column=0, sticky="ew", pady=(0, 10))
+        connection.columnconfigure(0, weight=1)
         ttk.Label(
-            connection, text="KẾT NỐI GOOGLE SHEETS", style="SectionTitle.TLabel"
-        ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
-        ttk.Entry(connection, textvariable=self.sheet_url).grid(
-            row=1, column=0, columnspan=2, sticky="ew", padx=(0, 10)
-        )
+            connection, text="Danh sách công việc", style="SectionTitle.TLabel"
+        ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        ttk.Label(
+            connection,
+            text="Kết nối Google Sheets để tải dữ liệu container",
+            style="Card.TLabel",
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, 10))
+        url_field = RoundedInput(connection, self.sheet_url)
+        url_field.grid(row=2, column=0, sticky="ew", padx=(0, 10))
         ttk.Button(
             connection, text="Kết nối Sheet", style="Accent.TButton", command=self.connect
-        ).grid(row=1, column=2, sticky="e")
+        ).grid(row=2, column=1, sticky="e")
 
-        controls = ttk.Frame(content, style="Card.TFrame", padding=16)
-        controls.grid(row=1, column=0, sticky="ew", pady=(0, 12))
+        controls = ttk.Frame(content, style="Card.TFrame", padding=(20, 14))
+        controls.grid(row=1, column=0, sticky="ew", pady=(0, 10))
         controls.columnconfigure(1, weight=1)
         controls.columnconfigure(3, weight=1)
         ttk.Label(controls, text="Tab Sheet", style="Card.TLabel").grid(
             row=0, column=0, sticky="w"
         )
         self.month_combo = ttk.Combobox(
-            controls, textvariable=self.month, state="readonly", width=16
+            controls,
+            textvariable=self.month,
+            state="readonly",
+            width=16,
+            style="TCombobox",
         )
         self.month_combo.grid(row=0, column=1, sticky="ew", padx=(8, 20))
         self.month_combo.bind("<<ComboboxSelected>>", self.load_month)
@@ -250,22 +343,25 @@ class SheetJobSelector:
             row=0, column=2, sticky="w"
         )
         self.port_combo = ttk.Combobox(
-            controls, textvariable=self.port_filter, state="readonly",
-            values=PORT_FILTERS, width=16,
+            controls,
+            textvariable=self.port_filter,
+            state="readonly",
+            values=PORT_FILTERS,
+            width=16,
+            style="TCombobox",
         )
         self.port_combo.grid(row=0, column=3, sticky="ew", padx=(8, 0))
         self.port_combo.bind("<<ComboboxSelected>>", self._render_jobs)
 
-        search = ttk.Frame(content, style="Card.TFrame", padding=16)
+        search = ttk.Frame(content, style="Card.TFrame", padding=(20, 16))
         search.grid(row=2, column=0, sticky="nsew")
-        search.columnconfigure(1, weight=1)
-        search.columnconfigure(3, weight=1)
+        search.columnconfigure(0, weight=1)
         search.rowconfigure(2, weight=1)
-        search_header = ttk.Frame(search, style="Card.TFrame")
+        search_header = ttk.Frame(search, style="Inner.TFrame")
         search_header.grid(row=0, column=0, columnspan=5, sticky="ew", pady=(0, 10))
         search_header.columnconfigure(0, weight=1)
         ttk.Label(
-            search_header, text="DANH SÁCH CÔNG VIỆC", style="SectionTitle.TLabel"
+            search_header, text="Dữ liệu container", style="SectionTitle.TLabel"
         ).grid(row=0, column=0, sticky="w")
         self.count_label = ttk.Label(
             search_header, text="Chưa tải dữ liệu", style="Card.TLabel"
@@ -277,36 +373,61 @@ class SheetJobSelector:
             style="Accent.TButton",
             command=self.start,
         ).grid(row=0, column=2, sticky="e", padx=(16, 0))
-        ttk.Label(search, text="Ngày", style="Card.TLabel").grid(
-            row=1, column=0, sticky="w"
+        filters = ttk.Frame(search, style="Inner.TFrame")
+        filters.grid(row=1, column=0, columnspan=5, sticky="w", pady=(4, 0))
+        ttk.Label(filters, text="Ngày", style="Card.TLabel").grid(
+            row=0, column=0, sticky="w"
         )
-        self.date_entry = ttk.Entry(search, textvariable=self.search_date)
-        self.date_entry.grid(row=1, column=1, sticky="ew", padx=(8, 18))
+        date_field = RoundedInput(filters, self.search_date, canvas_width=140)
+        self.date_entry = date_field.entry
+        date_field.grid(row=0, column=1, sticky="ew", padx=(8, 18))
         self.date_entry.bind("<Return>", self._render_jobs)
-        ttk.Label(search, text="Số Booking", style="Card.TLabel").grid(
-            row=1, column=2, sticky="w"
+        ttk.Label(filters, text="Số Booking", style="Card.TLabel").grid(
+            row=0, column=2, sticky="w"
         )
-        self.booking_entry = ttk.Entry(search, textvariable=self.search_booking)
-        self.booking_entry.grid(row=1, column=3, sticky="ew", padx=(8, 18))
+        booking_field = RoundedInput(filters, self.search_booking, canvas_width=150)
+        self.booking_entry = booking_field.entry
+        booking_field.grid(row=0, column=3, sticky="ew", padx=(8, 18))
         self.booking_entry.bind("<Return>", self._render_jobs)
+        ttk.Label(filters, text="Container", style="Card.TLabel").grid(
+            row=0, column=4, sticky="w"
+        )
+        container_field = RoundedInput(filters, self.search_container, canvas_width=150)
+        self.container_entry = container_field.entry
+        container_field.grid(row=0, column=5, sticky="ew", padx=(8, 0))
+        self.container_entry.bind("<Return>", self._render_jobs)
         self.search_date.trace_add("write", lambda *_args: self._render_jobs())
         self.search_booking.trace_add("write", lambda *_args: self._render_jobs())
+        self.search_container.trace_add("write", lambda *_args: self._render_jobs())
 
-        columns = ("selected", "date", "booking", "container", "port", "notes")
+        columns = (
+            "selected", "date", "mst", "customer", "booking", "container",
+            "port_transship", "port_to", "ship_name", "voyage", "vgm",
+            "port", "status",
+        )
         self.tree = ttk.Treeview(
             search, columns=columns, show="headings", selectmode="none"
         )
         headings = {
             "selected": "Chọn",
             "date": "Ngày",
+            "mst": "MST",
+            "customer": "Khách",
             "booking": "Booking",
             "container": "Container",
-            "port": "Cảng",
-            "notes": "Ghi chú",
+            "port_transship": "Port transship",
+            "port_to": "Port to",
+            "ship_name": "Tên tàu",
+            "voyage": "Chuyến tàu",
+            "vgm": "VGM",
+            "port": "Cảng ePort",
+            "status": "Trạng thái",
         }
         widths = {
-            "selected": 58, "date": 175, "booking": 250,
-            "container": 235, "port": 145, "notes": 80,
+            "selected": 58, "date": 110, "mst": 120, "customer": 180,
+            "booking": 160, "container": 160, "port_transship": 150,
+            "port_to": 150, "ship_name": 180, "voyage": 120,
+            "vgm": 100, "port": 145, "status": 120,
         }
         for column in columns:
             self.tree.heading(column, text=headings[column])
@@ -314,7 +435,7 @@ class SheetJobSelector:
                 column,
                 width=widths[column],
                 minwidth=50,
-                stretch=(column == "notes"),
+                stretch=(column == "status"),
                 anchor="center" if column in ("selected", "date", "port") else "w",
             )
         self.tree.grid(row=2, column=0, columnspan=4, sticky="nsew", pady=(12, 0))
@@ -335,12 +456,12 @@ class SheetJobSelector:
         horizontal.grid(row=3, column=0, columnspan=4, sticky="ew", pady=(6, 0))
         self.tree.configure(xscrollcommand=horizontal.set)
         self.tree.tag_configure("even", background="#FFFFFF")
-        self.tree.tag_configure("odd", background="#FFFCF8")
-        self.tree.tag_configure("checked", background="#FFF1E3", foreground="#A65B25")
+        self.tree.tag_configure("odd", background="#FBFCFD")
+        self.tree.tag_configure("checked", background="#E7F5F6", foreground="#137E87")
         self.tree.bind("<Button-1>", self._toggle_row)
 
     def connect(self):
-        url = self.sheet_url.get().strip()
+        url = self.sheet_url.get().strip() or DEFAULT_SHEET_URL
         self.spreadsheet_id = None
         self.month_combo["values"] = ()
         self.month.set("")
@@ -388,11 +509,13 @@ class SheetJobSelector:
         selected_port = self.port_filter.get()
         date_query = self.search_date.get()
         booking_query = self.search_booking.get().strip().casefold()
+        container_query = self.search_container.get().strip().casefold()
         self.visible_jobs = [
             job for job in self.jobs
             if selected_port == "Tất cả" or _port_group(job.get("port")) == selected_port
             if _matches_date(job.get("date"), date_query)
             if booking_query in str(job.get("booking") or "").casefold()
+            if container_query in str(job.get("container") or "").casefold()
         ]
         for index, job in enumerate(self.visible_jobs):
             row_key = job.get("row_number", index)
@@ -405,10 +528,17 @@ class SheetJobSelector:
                 values=(
                     "[x]" if checked else "[ ]",
                     job.get("date", ""),
+                    job.get("mst", ""),
+                    job.get("customer", ""),
                     job.get("booking", ""),
                     job.get("container", ""),
+                    job.get("port_transship", ""),
+                    job.get("port_to", ""),
+                    job.get("ship_name", ""),
+                    job.get("voyage", ""),
+                    job.get("vgm", ""),
                     job.get("port", ""),
-                    job.get("notes", ""),
+                    job.get("status", ""),
                 ),
                 tags=tuple(tags),
             )
@@ -449,11 +579,18 @@ class SheetJobSelector:
                 "Dữ liệu chưa hợp lệ", "\n".join(issues), parent=self.root
             )
             return
-        self.root.destroy()
-        # print(f"Chạy {len(selected)} dòng công việc đã chọn...", selected)
-        FloatingToolbar(
-            worker_function=lambda toolbar: _run_selected_jobs(selected, toolbar)
-        ).run()
+        self.selected_rows.clear()
+        self._render_jobs()
+        self.root.withdraw()
+        try:
+            FloatingToolbar(
+                worker_function=lambda toolbar: _run_selected_jobs(selected, toolbar)
+            ).run()
+        finally:
+            if self.root.winfo_exists():
+                self.root.deiconify()
+                self.root.state("zoomed")
+                self.root.lift()
 
     def run(self):
         self.root.mainloop()

@@ -5,7 +5,9 @@ thread automation. Giao tiếp trạng thái đi qua queue; hai Event dùng đ�
 đồng bộ PLAY/PAUSE và STOP.
 """
 
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
+
 from common.constants import TIMEOUT, SELECT_SEARCH_DELAY
 
 class StopRequested(Exception):
@@ -99,6 +101,19 @@ def fill_always(locator, value, timeout=TIMEOUT):
     locator.wait_for(state="visible", timeout=timeout)
     locator.fill(str(value))
 
+def kilograms_to_tons(value):
+    """Đổi VGM từ kg sang tấn và làm tròn đến một chữ số thập phân."""
+    try:
+        kilograms = Decimal(str(value).strip())
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError(f"VGM không phải số kg hợp lệ: {value!r}") from exc
+    if not kilograms.is_finite() or kilograms < 0:
+        raise ValueError(f"VGM không phải số kg hợp lệ: {value!r}")
+    tonnes = (kilograms / Decimal("1000")).quantize(
+        Decimal("0.1"), rounding=ROUND_HALF_UP
+    )
+    return format(tonnes, "f")
+
 def select_if_empty(page, selector, search_text, timeout=TIMEOUT):
     """Chọn kết quả đầu tiên trong combobox DevExtreme nếu ô đang trống.
 
@@ -134,30 +149,11 @@ def select_if_empty(page, selector, search_text, timeout=TIMEOUT):
     results.first.click()
     return True
 
-def has_port_name(locator):
-    """Trả về ``True`` nếu giá trị ô cảng chứa ít nhất một chữ cái.
-
-    Hàm dùng tiêu chí đơn giản này để phân biệt tên cảng với mã số; nó không
-    xác thực rằng tên cảng đó là lựa chọn hợp lệ.
-
-    Args:
-        locator: Trường Playwright cần đọc.
-
-    Returns:
-        ``True`` nếu giá trị đọc được có chữ cái; ngược lại ``False``.
-    """
-    try:
-        value = locator.input_value(timeout=3000).strip()
-    except Exception:
-        value = ""
-    return any(char.isalpha() for char in value)
-
 def select_port_if_needed(page, selector, search_text, timeout=TIMEOUT):
     """Tìm và chọn cảng nếu trường chưa có tên cảng.
 
-    Nếu trường đã chứa chữ cái, bỏ qua; nếu không, nhập từ khóa và chọn
-    item đầu tiên đang hiển thị. Việc chọn item đầu tiên cần được kiểm tra
-    vì hàm không đối chiếu kết quả với tên cảng mong muốn.
+    Nếu trường đã chứa chữ cái thì coi là tên cảng và bỏ qua. Nếu không,
+    xóa nội dung hiện tại, tìm theo từ khóa, chờ kết quả rồi chọn item đầu tiên.
 
     Args:
         page: Tab Playwright đang hiển thị biểu mẫu.
@@ -166,16 +162,23 @@ def select_port_if_needed(page, selector, search_text, timeout=TIMEOUT):
         timeout: Thời hạn chờ trường và kết quả, mili giây.
 
     Returns:
-        ``False`` nếu trường đã có tên; ``True`` nếu đã chọn một kết quả.
+        ``False`` nếu trường đã có tên cảng hoặc từ khóa rỗng; ``True`` nếu
+        đã chọn một kết quả.
     """
+    search_text = str(search_text or "").strip()
+    if not search_text:
+        return False
+
     field = page.locator(f"{selector} .dx-texteditor-input")
     field.wait_for(state="visible", timeout=timeout)
     current = field.input_value().strip()
-    if has_port_name(field):
-        print(f"Đã có tên cảng, bỏ qua: {current}")
+    if any(char.isalpha() for char in current):
+        print(f"Existing port name, skipping: {current}")
         return False
+    if current:
+        field.fill("")
     field.click()
-    field.fill(str(search_text))
+    field.fill(search_text)
     page.wait_for_timeout(SELECT_SEARCH_DELAY)
     results = page.locator(".dx-list-item:visible")
     results.first.wait_for(state="visible", timeout=timeout)
