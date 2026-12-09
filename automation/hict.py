@@ -165,7 +165,9 @@ def declare_customs(page, toolbar, job, update_all):
     customs_button.click()
     page.get_by_role("tablist").get_by_text("Số quản lý hàng hóa").click()
     
-    add_button = page.get_by_role("button", name="Thêm mới", exact=True)
+    add_button = page.locator("#tab-customs-cntr-cargo").get_by_role(
+        "button", name="Thêm mới", exact=True
+    )
     add_button.click()
     container_field = page.locator("#CustomsCntrCargoItemNoCreate")
     container_field.wait_for(state="visible", timeout=TIMEOUT)
