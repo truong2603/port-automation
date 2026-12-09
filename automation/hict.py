@@ -44,9 +44,9 @@ def container_fields(page, toolbar, job):
     type_cont = str(job.get("type_cont") or "").strip().upper().replace(" ", "")
     iso_type = {
         "40HC": "40HC",
-        "40": "40",
-        "20": "20",
-        "45HC": "45",
+        "40": "40DC",
+        "20": "20DC",
+        "45": "45HC",
     }.get(type_cont, type_cont)
     max_gross = "30.5" if type_cont == "20" else "32.5"
 
@@ -122,8 +122,14 @@ def container_fields(page, toolbar, job):
         ),
         (
             "Max Gross",
-            lambda: fill_if_empty(
+            lambda: fill_always(
                 page.locator("#numMaxGross").get_by_role("spinbutton"), max_gross
+            ),
+        ),
+        (
+            "Phương tiện",
+            lambda: select_if_empty(
+                page, "#slxTransportType", "- Truck"
             ),
         ),
         ("Xác nhận", lambda: check_if_needed(page.locator("#chkConfirm"))),
@@ -159,9 +165,11 @@ def declare_customs(page, toolbar, job, update_all):
     customs_button.click()
     page.get_by_role("tablist").get_by_text("Số quản lý hàng hóa").click()
     
-    # page.get_by_role("button", name="Thêm mới").click()
-    page.get_by_role("button", name="Thêm mới").click()
-    page.locator("#CustomsCntrCargoItemNoCreate").click()
+    add_button = page.get_by_role("button", name="Thêm mới", exact=True)
+    add_button.click()
+    container_field = page.locator("#CustomsCntrCargoItemNoCreate")
+    container_field.wait_for(state="visible", timeout=TIMEOUT)
+    container_field.click()
     page.get_by_text(job["container"], exact=True).click()
     page.get_by_role("button", name="Select").click()
     booking_field = page.locator("#CustomsCntrCargoBookNoCreate")
