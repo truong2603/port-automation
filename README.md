@@ -27,7 +27,7 @@ Các hàm Python có docstring giải thích mục đích, hành vi và một s�
 2. Lần đầu, đăng nhập/ủy quyền trong trình duyệt Google. Token được lưu trong thư mục cấu hình người dùng để tái sử dụng khi còn hiệu lực.
 3. Ứng dụng tự chọn tab đầu tiên; có thể đổi tab trong danh sách. Dữ liệu bắt đầu từ dòng 12.
 4. Tìm theo ngày hoặc số Booking, lọc theo cảng nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**.
-5. Toolbar PLAY / PAUSE / STOP được mở. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra. Nhấn **PLAY** để worker tự lưu và đóng thông báo **OK**; nếu còn container trong danh sách, worker tự tạo biểu mẫu mới và tiếp tục.
+5. Toolbar PLAY / PAUSE / STOP được mở ở góc trên bên phải màn hình; vùng **THÔNG BÁO** hiển thị trạng thái và yêu cầu xử lý popup. Chromium mở ở chế độ phóng đại thông thường (không phải fullscreen F11), với viewport khớp kích thước cửa sổ. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra. Nhấn **PLAY** để worker tự lưu và đóng thông báo **OK**; nếu còn container trong danh sách, worker tự tạo biểu mẫu mới và tiếp tục.
 6. Sau khi lưu container cuối, worker mở tab **Số quản lý hàng hóa** và tạo khai báo. Người dùng kiểm tra rồi nhấn **PLAY** để lưu; nếu có nhiều container, worker chọn **Cập nhật hàng loạt** và **Xác nhận**, sau đó đóng thông báo thành công và quay về lô đăng ký.
 7. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng/đóng toolbar, browser context và browser được đóng, giao diện chọn công việc hiện lại để chọn một lượt khác mà không cần khởi động lại project.
 

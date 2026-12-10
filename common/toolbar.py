@@ -35,37 +35,50 @@ class FloatingToolbar:
         """
         self.root = tk.Tk()
         self.root.title(self.title)
-        self.root.geometry("390x205+1000+100")
+        self.root.update_idletasks()
+        width, height = 340, 155
+        x = max(0, self.root.winfo_screenwidth() - width - 20)
+        self.root.geometry(f"{width}x{height}+{x}+40")
         self.root.resizable(False, False)
         self.root.attributes("-topmost", True)
         self.root.configure(bg="#20242b")
 
-        header = tk.Frame(self.root, bg="#303640", height=34)
+        header = tk.Frame(self.root, bg="#303640", height=30)
         header.pack(fill="x")
         header.pack_propagate(False)
         tk.Label(header, text=self.title, bg="#303640", fg="white",
-                 font=("Segoe UI", 10, "bold")).pack(side="left", padx=10)
+                 font=("Segoe UI", 9, "bold")).pack(side="left", padx=9)
         tk.Button(header, text="—", command=self.hide, bg="#303640",
-                  fg="white", relief="flat", width=4).pack(side="right", padx=3)
+                  fg="white", relief="flat", width=3).pack(side="right", padx=2)
         tk.Button(header, text="×", command=self.close, bg="#303640",
-                  fg="white", relief="flat", width=4).pack(side="right")
+                  fg="white", relief="flat", width=3).pack(side="right")
         header.bind("<ButtonPress-1>", self._drag_start)
         header.bind("<B1-Motion>", self._drag_move)
 
         self.status_var = tk.StringVar(value="Nhấn PLAY để bắt đầu.")
-        tk.Label(self.root, textvariable=self.status_var, bg="#20242b",
-                 fg="#e8edf2", wraplength=355, justify="left",
-                 anchor="w", font=("Segoe UI", 9), height=4).pack(
-                     fill="x", padx=14, pady=10)
+        status_panel = tk.Frame(
+            self.root,
+            bg="#303640",
+            highlightbackground="#59636f",
+            highlightthickness=1,
+        )
+        status_panel.pack(fill="x", padx=10, pady=(7, 3))
+        tk.Label(status_panel, text="THÔNG BÁO", bg="#303640",
+                 fg="#8bd5ff", font=("Segoe UI", 8, "bold")).pack(
+                     anchor="w", padx=8, pady=(4, 0))
+        tk.Label(status_panel, textvariable=self.status_var, bg="#303640",
+                 fg="#e8edf2", wraplength=300, justify="left",
+                 anchor="w", font=("Segoe UI", 9), height=3).pack(
+                     fill="x", padx=8, pady=(1, 5))
 
         buttons = tk.Frame(self.root, bg="#20242b")
-        buttons.pack(pady=8)
-        tk.Button(buttons, text="▶ PLAY", width=10, command=self.play,
-                  bg="#238636", fg="white", relief="flat").pack(side="left", padx=5)
-        tk.Button(buttons, text="Ⅱ PAUSE", width=10, command=self.pause,
-                  bg="#9a6700", fg="white", relief="flat").pack(side="left", padx=5)
-        tk.Button(buttons, text="■ STOP", width=10, command=self.stop,
-                  bg="#da3633", fg="white", relief="flat").pack(side="left", padx=5)
+        buttons.pack(pady=4)
+        tk.Button(buttons, text="▶ PLAY", width=8, command=self.play,
+                  bg="#238636", fg="white", relief="flat").pack(side="left", padx=3)
+        tk.Button(buttons, text="Ⅱ PAUSE", width=8, command=self.pause,
+                  bg="#9a6700", fg="white", relief="flat").pack(side="left", padx=3)
+        tk.Button(buttons, text="■ STOP", width=8, command=self.stop,
+                  bg="#da3633", fg="white", relief="flat").pack(side="left", padx=3)
 
         self.root.after(100, self._process_messages)
         self.root.mainloop()

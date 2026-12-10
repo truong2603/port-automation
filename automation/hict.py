@@ -201,8 +201,11 @@ def declare_customs(page, toolbar, job, update_all):
 def run(toolbar, jobs):
     try:
         with sync_playwright() as p:
-            browser = p.chromium.launch(headless=False)
-            context = browser.new_context()
+            browser = p.chromium.launch(
+                headless=False,
+                args=["--start-maximized"],
+            )
+            context = browser.new_context(no_viewport=True)
             try:
                 page = context.new_page()
                 install_popup_watchers(context, page, toolbar)
