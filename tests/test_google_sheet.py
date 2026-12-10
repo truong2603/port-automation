@@ -1,7 +1,12 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
+from google.auth.exceptions import RefreshError
+
 from common.google_sheet import (
+    _authorized_service,
     _is_yellow_background,
     extract_spreadsheet_id,
     parse_sheet_values,
@@ -107,6 +112,50 @@ class GoogleSheetParsingTests(unittest.TestCase):
             "abc_123",
         )
         self.assertEqual(extract_spreadsheet_id("abc_123"), "abc_123")
+
+    def test_replaces_revoked_refresh_token_by_starting_o_auth_again(self):
+        with TemporaryDirectory() as temp_dir:
+            token_path = Path(temp_dir) / "google_token.json"
+            secrets_path = Path(temp_dir) / "credentials.json"
+            token_path.write_text("{}", encoding="utf-8")
+            secrets_path.write_text("{}", encoding="utf-8")
+
+            stale_credentials = Mock(
+                expired=True,
+                refresh_token="revoked-token",
+            )
+            stale_credentials.refresh.side_effect = RefreshError(
+                "Token has been expired or revoked"
+            )
+
+            new_credentials = Mock(valid=True)
+            new_credentials.to_json.return_value = '{"token": "new"}'
+
+            credentials_class = Mock()
+            credentials_class.from_authorized_user_file.return_value = stale_credentials
+            flow_instance = Mock()
+            flow_instance.run_local_server.return_value = new_credentials
+            flow_class = Mock()
+            flow_class.from_client_secrets_file.return_value = flow_instance
+
+            build = Mock()
+            service = Mock()
+            build.return_value = service
+
+            with (
+                patch("common.google_sheet._google_modules",
+                      return_value=(Mock(), credentials_class, flow_class, build)),
+                patch("common.google_sheet.get_token_path", return_value=token_path),
+                patch("common.google_sheet.get_credentials_path",
+                      return_value=secrets_path),
+            ):
+                result = _authorized_service()
+
+            self.assertIs(result, service)
+            self.assertFalse(token_path.read_text(encoding="utf-8") == "{}")
+            stale_credentials.refresh.assert_called_once()
+            flow_class.from_client_secrets_file.assert_called_once()
+            flow_instance.run_local_server.assert_called_once_with(port=0)
 
 
 if __name__ == "__main__":

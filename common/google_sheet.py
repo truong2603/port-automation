@@ -143,13 +143,22 @@ def get_token_path():
 def _authorized_service():
     """Tạo Google Sheets API service, dùng token lưu sẵn hoặc mở OAuth lần đầu."""
     Request, Credentials, InstalledAppFlow, build = _google_modules()
+    from google.auth.exceptions import RefreshError
     token_path = get_token_path()
     credentials = None
+    refresh_error = None
 
     if token_path.is_file():
         credentials = Credentials.from_authorized_user_file(str(token_path), SCOPES)
     if credentials and credentials.expired and credentials.refresh_token:
-        credentials.refresh(Request())
+        try:
+            credentials.refresh(Request())
+        except RefreshError as exc:
+            # Refresh errors such as "invalid_grant" mean the stored refresh token
+            # is revoked or expired. Remove it so OAuth can create a new token.
+            token_path.unlink(missing_ok=True)
+            credentials = None
+            refresh_error = exc
     if not credentials or not credentials.valid:
         secrets_path = get_credentials_path()
         if not secrets_path.is_file():
@@ -159,7 +168,15 @@ def _authorized_service():
                 f"{secrets_path}, hoặc đặt biến GOOGLE_CLIENT_SECRETS."
             )
         flow = InstalledAppFlow.from_client_secrets_file(str(secrets_path), SCOPES)
-        credentials = flow.run_local_server(port=0)
+        try:
+            credentials = flow.run_local_server(port=0)
+        except RefreshError as exc:
+            if refresh_error is not None:
+                raise RuntimeError(
+                    "Token Google đã hết hạn hoặc bị thu hồi. Không thể đăng nhập lại "
+                    f"Google Sheets: {exc}"
+                ) from exc
+            raise
 
     token_path.parent.mkdir(parents=True, exist_ok=True)
     token_path.write_text(credentials.to_json(), encoding="utf-8")
