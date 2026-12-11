@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlparse
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets.readonly"]
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-# Đọc từ cột B đến V, nên các vị trí dưới đây tính từ B (B=0, C=1, ... V=20).
+# Đọc từ cột B đến W, nên các vị trí dưới đây tính từ B (B=0, C=1, ... W=21).
 # Dòng bắt đầu là 12.
 SHEET_FIELDS = {
     "date": 0,
@@ -27,6 +27,7 @@ SHEET_FIELDS = {
     "port_to": 18,
     "ship_name": 19,
     "voyage": 20,
+    "commodity": 21,
 }
 
 
@@ -64,7 +65,7 @@ def _is_yellow_background(color):
 
 
 def parse_sheet_values(values, completed_rows=None):
-    """Chuyển các hàng trong vùng B12:V thành danh sách công việc."""
+    """Chuyển các hàng trong vùng B12:W thành danh sách công việc."""
     if not values:
         return []
 
@@ -103,6 +104,7 @@ def parse_sheet_values(values, completed_rows=None):
             "port_to": cell("port_to"),
             "ship_name": cell("ship_name"),
             "voyage": cell("voyage"),
+            "commodity": cell("commodity"),
             "status": "Hoàn thành" if (
                 row_number - 12 < len(completed_rows)
                 and completed_rows[row_number - 12]
@@ -199,12 +201,12 @@ def list_month_sheets(url_or_id):
 
 
 def read_month_jobs(spreadsheet_id, sheet_title):
-    """Đọc các cột B:V, bắt đầu từ dòng 12, rồi chuyển thành công việc."""
+    """Đọc các cột B:W, bắt đầu từ dòng 12, rồi chuyển thành công việc."""
     service = _authorized_service()
     escaped_title = sheet_title.replace("'", "''")
     result = service.spreadsheets().values().get(
         spreadsheetId=spreadsheet_id,
-        range=f"'{escaped_title}'!B12:V",
+        range=f"'{escaped_title}'!B12:W",
         valueRenderOption="FORMATTED_VALUE",
     ).execute()
     values = result.get("values", [])

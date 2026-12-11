@@ -10,6 +10,7 @@
 | `test.py` | Launcher tương thích, chuyển tiếp tới cùng giao diện trong `main.py`. |
 | `common/google_sheet.py` | OAuth Google Sheets, lưu/refresh token và đọc các cột cố định từ dòng 12. |
 | `automation/hict.py` | Quy trình HICT. Đăng nhập một lần rồi xử lý tuần tự các dòng được chọn; trường đã có dữ liệu được giữ nguyên. |
+| `automation/NDV.py` | Quy trình SmartPort Nam Đình Vũ; dữ liệu Booking/Container được ánh xạ từ từng dòng Google Sheets được chọn. |
 | `automation/port_2.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 2 chưa được triển khai. |
 | `automation/port_3.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 3 chưa được triển khai. |
 | `common/toolbar.py` | Lớp `FloatingToolbar`: giao diện PLAY / PAUSE / STOP, hiển thị trạng thái và chạy worker trong thread riêng. |
@@ -26,8 +27,8 @@ Các hàm Python có docstring giải thích mục đích, hành vi và một s�
 1. Chạy `main.py`, nhập link Google Sheets và bấm **Kết nối Sheet**.
 2. Lần đầu, đăng nhập/ủy quyền trong trình duyệt Google. Token được lưu trong thư mục cấu hình người dùng để tái sử dụng khi còn hiệu lực.
 3. Ứng dụng tự chọn tab đầu tiên; có thể đổi tab trong danh sách. Dữ liệu bắt đầu từ dòng 12.
-4. Tìm theo ngày hoặc số Booking, lọc theo cảng nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**.
-5. Toolbar PLAY / PAUSE / STOP được mở ở góc trên bên phải màn hình; vùng **THÔNG BÁO** hiển thị trạng thái và yêu cầu xử lý popup. Chromium mở ở chế độ phóng đại thông thường (không phải fullscreen F11), với viewport khớp kích thước cửa sổ. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra. Nhấn **PLAY** để worker tự lưu và đóng thông báo **OK**; nếu còn container trong danh sách, worker tự tạo biểu mẫu mới và tiếp tục.
+4. Tìm theo ngày hoặc số Booking, lọc theo cảng (HICT, NDV, Cảng 2 hoặc Cảng 3) nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**.
+5. Toolbar PLAY / PAUSE / STOP được mở ở góc trên bên phải màn hình; vùng **THÔNG BÁO** hiển thị trạng thái và yêu cầu xử lý popup. Chromium mở ở chế độ phóng đại thông thường (không phải fullscreen F11), với viewport khớp kích thước cửa sổ. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra. Nhấn **PLAY** để worker tự lưu và đóng thông báo **OK**; nếu còn container trong danh sách, worker tự tạo biểu mẫu mới và tiếp tục. NDV chạy các bước hiện có theo toolbar; người dùng nhấn **PLAY** tại các bước cần CAPTCHA, đính kèm file, chọn tàu/chuyến, xác nhận lưu và kiểm tra kết quả.
 6. Sau khi lưu container cuối, worker mở tab **Số quản lý hàng hóa** và tạo khai báo. Người dùng kiểm tra rồi nhấn **PLAY** để lưu; nếu có nhiều container, worker chọn **Cập nhật hàng loạt** và **Xác nhận**, sau đó đóng thông báo thành công và quay về lô đăng ký.
 7. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng/đóng toolbar, browser context và browser được đóng, giao diện chọn công việc hiện lại để chọn một lượt khác mà không cần khởi động lại project.
 
@@ -58,7 +59,7 @@ Trong Google Cloud Console, bật Google Sheets API, tạo OAuth Client ID loạ
 
 Token OAuth được lưu ngoài dự án tại `%APPDATA%\PortAutomation\google_token.json` trên Windows. Không đưa `credentials.json` hoặc token vào Git. Link spreadsheet có thể đặt trước bằng biến môi trường `GOOGLE_SHEET_URL`; nếu không, nhập trực tiếp vào giao diện.
 
-Mỗi tab dữ liệu được đọc cố định từ dòng 12, vùng cột `B:V`. Giữ các dữ liệu ở đúng cột:
+Mỗi tab dữ liệu được đọc cố định từ dòng 12, vùng cột `B:W`. Giữ các dữ liệu ở đúng cột:
 
 | Cột | Dữ liệu |
 | --- | --- |
@@ -77,6 +78,7 @@ Mỗi tab dữ liệu được đọc cố định từ dòng 12, vùng cột `B
 | T | Cảng đích |
 | U | Tên tàu |
 | V | Chuyến tàu |
+| W | Commodity (NDV) |
 
 Booking và Container là dữ liệu bắt buộc. Cảng khai ePort được dùng để chọn quy trình cảng. Dòng nào không có cả Booking lẫn Container sẽ bị bỏ qua. Có thể tìm theo ngày, Booking hoặc Container; dòng có ô nền vàng trong vùng dữ liệu sẽ được đánh dấu **Hoàn thành**.
 
@@ -95,6 +97,16 @@ $env:HICT_USERNAME="0201816006"
 ```
 
 Biến môi trường có hiệu lực trong cửa sổ PowerShell hiện tại.
+
+## Dữ liệu NDV từ Google Sheets
+
+Khi chọn dòng có cảng NDV, ứng dụng lấy `ship_name` làm tàu tìm kiếm, `booking`
+làm Booking, `vessel` làm operation code, `port_transship` làm cảng chuyển tải,
+`container`, `seal`, `iso` và `vgm` làm thông tin container, cùng `mst` làm mã
+số thuế. Tên chủ hàng lấy từ cột C và được bỏ dấu trước khi điền vào Shipper
+Name. Commodity lấy từ cột W. Các dòng có chung Booking và thông tin cấp
+Booking được xử lý trong cùng một biểu mẫu như quy trình NDV hiện có; người
+đại diện và số điện thoại giữ các giá trị NDV đã cấu hình.
 
 **Lưu ý bảo mật:** cấu hình hiện tại trong `config/hict_config.py` vẫn có một giá trị mật khẩu mặc định được ghi trực tiếp trong source. Nếu không đặt `HICT_PASSWORD`, chương trình sẽ dùng giá trị fallback đó; vì vậy kiểm tra mật khẩu rỗng trong `automation/hict.py` không bắt buộc biến môi trường trong trạng thái hiện tại. Không nên chia sẻ hoặc phát hành cấu hình này như hiện tại; cần xóa fallback và yêu cầu biến môi trường trước khi dùng thực tế.
 

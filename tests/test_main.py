@@ -1,6 +1,13 @@
 import unittest
 
-from main import _matches_date
+from main import _matches_date, _port_group
+
+
+class PortRoutingTests(unittest.TestCase):
+    def test_recognizes_ndv_port_names(self):
+        self.assertEqual(_port_group("NDV"), "NDV")
+        self.assertEqual(_port_group("Cảng Nam Đình Vũ"), "NDV")
+        self.assertEqual(_port_group("Nam Dinh Vu"), "NDV")
 
 
 class DateSearchTests(unittest.TestCase):

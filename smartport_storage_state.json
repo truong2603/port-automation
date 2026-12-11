@@ -1,0 +1,57 @@
+{
+  "cookies": [
+    {
+      "name": "captcha_access",
+      "value": "70fe676b250ef748b4d4fe036caf7ce2",
+      "domain": "smartport.gemadept.com.vn",
+      "path": "/apismp",
+      "expires": -1,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga",
+      "value": "GA1.1.1019708481.1796962062",
+      "domain": ".gemadept.com.vn",
+      "path": "/",
+      "expires": 1831522062.031941,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    },
+    {
+      "name": "_ga_4R8J1PTJ3S",
+      "value": "GS2.1.s1796977504$o3$g1$t1796978465$j60$l0$h0",
+      "domain": ".gemadept.com.vn",
+      "path": "/",
+      "expires": 1831538465.339613,
+      "httpOnly": false,
+      "secure": false,
+      "sameSite": "Lax"
+    }
+  ],
+  "origins": [
+    {
+      "origin": "https://smartport.gemadept.com.vn",
+      "localStorage": [
+        {
+          "name": "APP_VERSION",
+          "value": "\"f352b9fb-e679-4a6c-8c92-e98fcec0b4e0\""
+        },
+        {
+          "name": "password",
+          "value": ""
+        },
+        {
+          "name": "remember",
+          "value": "0"
+        },
+        {
+          "name": "username",
+          "value": ""
+        }
+      ]
+    }
+  ]
+}

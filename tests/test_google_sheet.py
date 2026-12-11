@@ -20,7 +20,7 @@ class GoogleSheetParsingTests(unittest.TestCase):
             ["2026-12-03", "CUSTOMER-1", "", "0123456789", "", "ONE", "", "", "",
              "BOOK-1\nExtra note", "CONT-1", "SEAL-1", "40HC", "22000", "HICT",
              "DRIVER-1", "", "TRANSIT-PORT", "DESTINATION-PORT",
-             "SHIP-NAME-1", "VOYAGE-1"],
+             "SHIP-NAME-1", "VOYAGE-1", "Ceramic tiles"],
         ])
 
         self.assertEqual(len(jobs), 1)
@@ -42,6 +42,7 @@ class GoogleSheetParsingTests(unittest.TestCase):
         self.assertEqual(jobs[0]["port_to"], "DESTINATION-PORT")
         self.assertEqual(jobs[0]["ship_name"], "SHIP-NAME-1")
         self.assertEqual(jobs[0]["voyage"], "VOYAGE-1")
+        self.assertEqual(jobs[0]["commodity"], "Ceramic tiles")
         self.assertEqual(jobs[0]["notes"], "Extra note")
 
     def test_skips_rows_without_booking_and_container(self):
@@ -101,6 +102,10 @@ class GoogleSheetParsingTests(unittest.TestCase):
         self.assertEqual(
             spreadsheet_api.get.call_args.kwargs["ranges"],
             ["'December'!B12:V12"],
+        )
+        self.assertEqual(
+            spreadsheet_api.values.return_value.get.call_args.kwargs["range"],
+            "'December'!B12:W",
         )
         self.assertTrue(spreadsheet_api.get.call_args.kwargs["includeGridData"])
 
