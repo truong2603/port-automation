@@ -317,12 +317,11 @@ def save_container(page, data: dict, toolbar) -> None:
         page.locator("#input_Commodity").fill(container["commodity"])
         page.locator("#input_MCWeight").fill(container["mc_weight"])
 
-        if index == 1:
-            wait_for_user(
-                toolbar,
-                f"Kiểm tra và xác nhận lưu {len(containers)} container. "
-                "Nhấn PLAY để tiếp tục lưu.",
-            )
+        wait_for_user(
+            toolbar,
+            f"Kiểm tra và xác nhận lưu {len(containers)} container. "
+            "Nhấn PLAY để tiếp tục lưu.",
+        )
 
         page.get_by_role("button", name="save Lưu").click()
 
@@ -445,12 +444,16 @@ def run(toolbar, jobs: list) -> None:
                 browser = playwright.chromium.launch(
                     headless=False,
                     slow_mo=300,
+                    args=["--start-maximized"],
                 )
                 try:
                     context_options = {}
                     if STORAGE_STATE.is_file():
                         context_options["storage_state"] = str(STORAGE_STATE)
-                    context = browser.new_context(**context_options)
+                    context = browser.new_context(
+                        no_viewport=True,
+                        **context_options,
+                    )
                     try:
                         page = context.new_page()
                         page.set_default_timeout(15000)
