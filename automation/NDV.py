@@ -3,6 +3,7 @@ import unicodedata
 from pathlib import Path
 
 from playwright.sync_api import (
+    Error as PlaywrightError,
     sync_playwright,
     TimeoutError as PlaywrightTimeoutError,
 )
@@ -14,7 +15,7 @@ from common.helpers import (
     run_stage,
     wait_for_user,
 )
-from common.constants import TIMEOUT
+from common.constants import SELECT_SEARCH_DELAY, TIMEOUT
 
 
 # =====================================================
@@ -245,13 +246,66 @@ def select_vessel(page, data: dict, toolbar) -> None:
     search_box = dialog.get_by_role("textbox")
     search_box.fill(data["vessel_search"])
 
-    # Codegen hiện tại mới ghi nhận thao tác nhập từ khóa.
-    # Chưa có selector xác định chính xác dòng tàu/chuyến.
+    selected, reason = select_voyage(page, data.get("voyage", ""))
+    if selected:
+        print(f'Đã tự chọn chuyến "{data["voyage"]}".')
+        return
+
+    voyage = str(data.get("voyage", "") or "").strip()
+    target = f'số chuyến "{voyage}"' if voyage else "số chuyến cần chọn"
     wait_for_user(
         toolbar,
-        f'Vui lòng chọn đúng tàu/chuyến "{data["vessel_search"]}" '
-        "trên hộp thoại, sau đó nhấn PLAY."
+        f'Đã tìm "{data["vessel_search"]}" nhưng {reason}. '
+        f"Hãy tự chọn đúng tàu/chuyến ({target}) trên hộp thoại, "
+        "sau đó nhấn PLAY."
     )
+
+
+def select_voyage(page, voyage: str) -> tuple[bool, str]:
+    """Click an exact voyage match when it appears in only one visible row."""
+    voyage = str(voyage or "").strip()
+    if not voyage:
+        return False, "chưa có số chuyến từ Google Sheets"
+
+    page.wait_for_timeout(SELECT_SEARCH_DELAY)
+    dialog = page.get_by_role("dialog", name="Chọn tàu - Chuyến")
+    rows = dialog.get_by_role("row")
+    try:
+        matching_rows = []
+        for index in range(rows.count()):
+            row = rows.nth(index)
+            if not row.is_visible():
+                continue
+            cells = row.get_by_role("cell", name=voyage, exact=True)
+            visible_cells = []
+            for cell_index in range(cells.count()):
+                cell = cells.nth(cell_index)
+                if cell.is_visible():
+                    visible_cells.append(cell)
+            if visible_cells:
+                matching_rows.append(visible_cells)
+    except PlaywrightError as error:
+        if page.is_closed():
+            raise RuntimeError(
+                "Không thể tiếp tục: trình duyệt đã đóng khi tìm số chuyến."
+            ) from error
+        return False, f"không thể kiểm tra kết quả số chuyến ({error})"
+
+    if not matching_rows:
+        return False, f"không tìm thấy số chuyến chính xác {voyage}"
+    if len(matching_rows) > 1:
+        return False, f"có nhiều dòng dữ liệu cho số chuyến {voyage}"
+
+    try:
+        target_cell = matching_rows[0][min(1, len(matching_rows[0]) - 1)]
+        target_cell.click(timeout=TIMEOUT)
+    except PlaywrightError as error:
+        if page.is_closed():
+            raise RuntimeError(
+                "Không thể tiếp tục: trình duyệt đã đóng khi chọn số chuyến."
+            ) from error
+        return False, f"không thể tự chọn số chuyến {voyage} ({error})"
+    return True, ""
 
 
 # =====================================================
@@ -391,6 +445,7 @@ def build_job_data(job: dict) -> dict:
     data.update({
         "shipper_name": shipper_name,
         "vessel_search": job.get("ship_name", ""),
+        "voyage": job.get("voyage", ""),
         "booking": job.get("booking", ""),
         "operation_code": job.get("vessel", ""),
         "port_transship": job.get("port_transship", ""),
@@ -414,6 +469,7 @@ def build_booking_data(jobs: list) -> list:
         data = build_job_data(job)
         key = (
             data["vessel_search"],
+            data["voyage"],
             data["operation_code"],
             data["booking"],
             data["port_transship"],

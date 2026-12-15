@@ -111,13 +111,17 @@ Biến môi trường có hiệu lực trong cửa sổ PowerShell hiện tại.
 
 ## Dữ liệu NDV từ Google Sheets
 
-Khi chọn dòng có cảng NDV, ứng dụng lấy `ship_name` làm tàu tìm kiếm, `booking`
-làm Booking, `vessel` làm operation code, `port_transship` làm cảng chuyển tải,
-`container`, `seal`, `iso` và `vgm` làm thông tin container, cùng `mst` làm mã
-số thuế. Tên chủ hàng lấy từ cột C và được bỏ dấu trước khi điền vào Shipper
-Name. Commodity lấy từ cột W. Các dòng có chung Booking và thông tin cấp
-Booking được xử lý trong cùng một biểu mẫu như quy trình NDV hiện có; người
-đại diện và số điện thoại giữ các giá trị NDV đã cấu hình.
+Khi chọn dòng có cảng NDV, ứng dụng lấy `ship_name` làm tàu tìm kiếm và
+`voyage` làm số chuyến; `booking` làm Booking, `vessel` làm operation code,
+`port_transship` làm cảng chuyển tải, `container`, `seal`, `iso` và `vgm` làm
+thông tin container, cùng `mst` làm mã số thuế. Số chuyến được tự chọn nếu chỉ
+xuất hiện trên một dòng dữ liệu; nếu hai ô trong dòng đó trùng số chuyến thì
+chọn ô thứ hai, theo thao tác đã ghi nhận. Nếu chuyến xuất hiện trên nhiều dòng
+hoặc không tìm thấy, chương trình yêu cầu chọn thủ công. Tên chủ hàng lấy từ
+cột C và được bỏ dấu trước khi điền vào Shipper Name. Commodity lấy từ cột W.
+Các dòng có chung tàu, chuyến và thông tin cấp Booking được xử lý trong cùng
+một biểu mẫu như quy trình NDV hiện có; người đại diện và số điện thoại giữ
+các giá trị NDV đã cấu hình.
 
 **Lưu ý bảo mật:** cấu hình hiện tại trong `config/hict_config.py` vẫn có một giá trị mật khẩu mặc định được ghi trực tiếp trong source. Nếu không đặt `HICT_PASSWORD`, chương trình sẽ dùng giá trị fallback đó; vì vậy kiểm tra mật khẩu rỗng trong `automation/hict.py` không bắt buộc biến môi trường trong trạng thái hiện tại. Không nên chia sẻ hoặc phát hành cấu hình này như hiện tại; cần xóa fallback và yêu cầu biến môi trường trước khi dùng thực tế.
 

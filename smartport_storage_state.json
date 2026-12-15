@@ -2,7 +2,7 @@
   "cookies": [
     {
       "name": "captcha_access",
-      "value": "24a9dc4f66ff96b9f243cff862801191",
+      "value": "88f30fd79561284e60f3cc694ced1c68",
       "domain": "smartport.gemadept.com.vn",
       "path": "/apismp",
       "expires": -1,
@@ -22,10 +22,10 @@
     },
     {
       "name": "_ga_4R8J1PTJ3S",
-      "value": "GS2.1.s1797247527$o8$g0$t1797247527$j60$l0$h0",
+      "value": "GS2.1.s1797314330$o9$g0$t1797314330$j60$l0$h0",
       "domain": ".gemadept.com.vn",
       "path": "/",
-      "expires": 1831807527.995227,
+      "expires": 1831874330.67748,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
