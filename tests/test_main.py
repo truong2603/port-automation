@@ -9,6 +9,10 @@ class PortRoutingTests(unittest.TestCase):
         self.assertEqual(_port_group("Cảng Nam Đình Vũ"), "NDV")
         self.assertEqual(_port_group("Nam Dinh Vu"), "NDV")
 
+    def test_recognizes_hateco_port_names(self):
+        self.assertEqual(_port_group("HATECO"), "HATECO")
+        self.assertEqual(_port_group("Cảng HATECO"), "HATECO")
+
 
 class DateSearchTests(unittest.TestCase):
     def test_matches_equivalent_sheet_date_formats(self):

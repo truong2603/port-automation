@@ -7,13 +7,13 @@ import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
 
-from automation import NDV as ndv, hict, port_3
+from automation import NDV as ndv, hateco, hict, port_3
 from common.google_sheet import list_month_sheets, read_month_jobs
 from common.toolbar import FloatingToolbar
 from config.hict_config import DATA
 
 
-PORT_FILTERS = ("Tất cả", "HICT", "NDV", "Cảng 2", "Cảng 3")
+PORT_FILTERS = ("Tất cả", "HICT", "NDV", "HATECO", "Cảng 2", "Cảng 3")
 DATE_FORMATS = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y", "%d/%m/%y")
 DEFAULT_SHEET_URL = (
     "https://docs.google.com/spreadsheets/d/1QKWLK7m7F3JmHQ8calLS42gok_EyeQUHHt9yVPfv_Qg/"
@@ -120,6 +120,8 @@ def _port_group(port):
     normalized = str(port or "").strip().upper()
     if "HICT" in normalized:
         return "HICT"
+    if "HATECO" in normalized or "HHIT" in normalized:
+        return "HATECO"
     if "NDV" in normalized or "NAM ĐÌNH VŨ" in normalized or "NAM DINH VU" in normalized:
         return "NDV"
     if "CẢNG 2" in normalized or "CANG 2" in normalized or "PORT 2" in normalized:
@@ -167,6 +169,7 @@ def _run_selected_jobs(jobs, toolbar):
     workers = {
         "HICT": lambda selected: hict.run(toolbar, selected),
         "NDV": lambda selected: ndv.run(toolbar, selected),
+        "HATECO": lambda selected: hateco.run(toolbar, selected),
         "Cảng 2": lambda selected: _run_port_2(toolbar),
         "Cảng 3": lambda selected: port_3.run(toolbar),
     }

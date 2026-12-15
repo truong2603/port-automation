@@ -11,6 +11,7 @@
 | `common/google_sheet.py` | OAuth Google Sheets, lưu/refresh token và đọc các cột cố định từ dòng 12. |
 | `automation/hict.py` | Quy trình HICT. Đăng nhập một lần rồi xử lý tuần tự các dòng được chọn; trường đã có dữ liệu được giữ nguyên. |
 | `automation/NDV.py` | Quy trình SmartPort Nam Đình Vũ; dữ liệu Booking/Container được ánh xạ từ từng dòng Google Sheets được chọn. |
+| `automation/hateco.py` | Quy trình ePort HATECO; dữ liệu tàu, Booking, container và khách hàng được ánh xạ từ Google Sheets theo cùng mô hình worker với NDV. |
 | `automation/port_2.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 2 chưa được triển khai. |
 | `automation/port_3.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 3 chưa được triển khai. |
 | `common/toolbar.py` | Lớp `FloatingToolbar`: giao diện PLAY / PAUSE / STOP, hiển thị trạng thái và chạy worker trong thread riêng. |
@@ -81,6 +82,13 @@ Mỗi tab dữ liệu được đọc cố định từ dòng 12, vùng cột `B
 | W | Commodity (NDV) |
 
 Booking và Container là dữ liệu bắt buộc. Cảng khai ePort được dùng để chọn quy trình cảng. Dòng nào không có cả Booking lẫn Container sẽ bị bỏ qua. Có thể tìm theo ngày, Booking hoặc Container; dòng có ô nền vàng trong vùng dữ liệu sẽ được đánh dấu **Hoàn thành**.
+
+Quy trình HATECO lấy dữ liệu nghiệp vụ từ các dòng Google Sheets đã chọn,
+không dùng dữ liệu mẫu trong mã nguồn. Tài khoản đăng nhập HATECO được cấu hình
+riêng bằng `HATECO_USERNAME` và `HATECO_PASSWORD`; nếu thiếu mật khẩu, chương
+trình yêu cầu nhập khi chạy. Khi chọn tàu/chuyến, chương trình tự chọn số chuyến
+từ cột V nếu tìm thấy chính xác một kết quả; nếu không có kết quả duy nhất, bạn
+sẽ được nhắc chọn thủ công.
 
 ## Thiết lập thông tin đăng nhập HICT
 
