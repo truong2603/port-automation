@@ -4,8 +4,10 @@ from unittest.mock import Mock, patch
 from automation.hateco import (
     build_booking_data,
     build_job_data,
+    add_container,
     select_vessel,
     select_voyage,
+    shipping_line_option_pattern,
     shipping_line_search_term,
 )
 from common.constants import SELECT_SEARCH_DELAY, TIMEOUT
@@ -100,12 +102,67 @@ class HATECOShippingLineSearchTests(unittest.TestCase):
     def test_uses_original_code_when_no_alias_is_configured(self):
         self.assertEqual(shipping_line_search_term("emc"), "emc")
 
+    def test_matches_configured_carrier_labels_exactly(self):
+        for code, label in (
+            ("emc", "EMC : EVER GREEN"),
+            ("msk", "MAE : MAERSK LINE"),
+            ("hpl", "HLC : Hapag Lloyd"),
+        ):
+            with self.subTest(code=code):
+                pattern = shipping_line_option_pattern(code)
+
+                self.assertRegex(label, pattern)
+                self.assertNotRegex(f"{label} EXTRA", pattern)
+
+    def test_uses_abbreviation_matching_for_unconfigured_carrier(self):
+        pattern = shipping_line_option_pattern("abc")
+
+        self.assertRegex("ABC : Example Carrier", pattern)
+
+    @patch("automation.hateco.wait_for_user")
+    @patch("automation.hateco.choose_dropdown")
+    @patch("automation.hateco.fill_field")
+    def test_container_form_selects_sheet_carrier_by_configured_label(
+        self, fill_field_mock, choose_dropdown_mock, wait_for_user_mock
+    ):
+        page = Mock()
+        data = {
+            "booking": "BOOKING-1",
+            "shipping_line": "HPL",
+            "port_of_discharge": "Los Angeles",
+            "final_port": "Los Angeles",
+            "containers": [{"number": "CONT-1"}],
+        }
+        container = {
+            "number": "CONT-1",
+            "commodity": "Cargo",
+            "weight": "1000",
+            "container_type": "40HC",
+            "seal": "SEAL-1",
+        }
+
+        with patch("builtins.print"):
+            add_container(page, data, container, 1, Mock())
+
+        carrier_choice = choose_dropdown_mock.call_args_list[0].args
+        self.assertEqual(carrier_choice[1], "#rc_select_0")
+        self.assertEqual(carrier_choice[2], "hlc")
+        self.assertRegex("HLC : Hapag Lloyd", carrier_choice[3])
+        wait_for_user_mock.assert_called_once()
+
 
 class HATECOSelectVoyageTests(unittest.TestCase):
     def setUp(self):
         self.page = Mock()
+        self.rows = Mock()
+        self.page.get_by_role.return_value = self.rows
+        self.row = Mock()
+        self.rows.count.return_value = 1
+        self.rows.nth.return_value = self.row
+        self.row.is_visible.return_value = True
         self.cells = Mock()
-        self.page.get_by_role.return_value = self.cells
+        self.cells.count.return_value = 0
+        self.row.get_by_role.return_value = self.cells
 
     def test_selects_unique_exact_visible_voyage(self):
         cell = Mock()
@@ -118,12 +175,13 @@ class HATECOSelectVoyageTests(unittest.TestCase):
         self.assertTrue(selected)
         self.assertEqual(reason, "")
         self.page.wait_for_timeout.assert_called_once_with(SELECT_SEARCH_DELAY)
-        self.page.get_by_role.assert_called_once_with(
+        self.page.get_by_role.assert_called_once_with("row")
+        self.row.get_by_role.assert_called_once_with(
             "gridcell", name="651S", exact=True
         )
         cell.dblclick.assert_called_once_with(timeout=TIMEOUT)
 
-    def test_does_not_select_when_voyage_is_ambiguous(self):
+    def test_selects_duplicate_voyage_cells_in_a_single_row(self):
         cells = [Mock(), Mock()]
         for cell in cells:
             cell.is_visible.return_value = True
@@ -132,8 +190,29 @@ class HATECOSelectVoyageTests(unittest.TestCase):
 
         selected, reason = select_voyage(self.page, "651S")
 
+        self.assertTrue(selected)
+        self.assertEqual(reason, "")
+        cells[0].dblclick.assert_called_once_with(timeout=TIMEOUT)
+        cells[1].dblclick.assert_not_called()
+
+    def test_does_not_select_when_voyage_matches_multiple_rows(self):
+        cells = [Mock(), Mock()]
+        for cell in cells:
+            cell.is_visible.return_value = True
+        rows = [Mock(), Mock()]
+        for row, cell in zip(rows, cells):
+            row.is_visible.return_value = True
+            matching_cells = Mock()
+            matching_cells.count.return_value = 1
+            matching_cells.nth.return_value = cell
+            row.get_by_role.return_value = matching_cells
+        self.rows.count.return_value = len(rows)
+        self.rows.nth.side_effect = rows
+
+        selected, reason = select_voyage(self.page, "651S")
+
         self.assertFalse(selected)
-        self.assertIn("nhiều kết quả", reason)
+        self.assertIn("nhiều dòng dữ liệu", reason)
         for cell in cells:
             cell.dblclick.assert_not_called()
 
@@ -165,6 +244,22 @@ class HATECOSelectVoyageTests(unittest.TestCase):
         wait_for_user_mock.assert_called_once()
         self.assertIn("số chuyến", wait_for_user_mock.call_args.args[1])
         self.assertIn("651S", wait_for_user_mock.call_args.args[1])
+
+    @patch("automation.hateco.wait_for_user")
+    @patch("automation.hateco.fill_field")
+    @patch("automation.hateco.select_voyage", return_value=(True, ""))
+    def test_searches_sheet_vessel_before_selecting_sheet_voyage(
+        self, select_voyage_mock, fill_field_mock, wait_for_user_mock
+    ):
+        toolbar = Mock()
+        data = {"vessel_search": "ARCHIPELAGO", "voyage": "651S"}
+
+        with patch("builtins.print"):
+            select_vessel(self.page, data, toolbar)
+
+        self.assertEqual(fill_field_mock.call_args.args[2], "ARCHIPELAGO")
+        select_voyage_mock.assert_called_once_with(self.page, "651S")
+        wait_for_user_mock.assert_not_called()
 
 
 if __name__ == "__main__":

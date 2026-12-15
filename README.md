@@ -86,9 +86,12 @@ Booking và Container là dữ liệu bắt buộc. Cảng khai ePort được d
 Quy trình HATECO lấy dữ liệu nghiệp vụ từ các dòng Google Sheets đã chọn,
 không dùng dữ liệu mẫu trong mã nguồn. Tài khoản đăng nhập HATECO được cấu hình
 riêng bằng `HATECO_USERNAME` và `HATECO_PASSWORD`; nếu thiếu mật khẩu, chương
-trình yêu cầu nhập khi chạy. Khi chọn tàu/chuyến, chương trình tự chọn số chuyến
-từ cột V nếu tìm thấy chính xác một kết quả; nếu không có kết quả duy nhất, bạn
-sẽ được nhắc chọn thủ công.
+trình yêu cầu nhập khi chạy. Khi chọn tàu/chuyến, chương trình dùng tên tàu ở
+cột U và tự chọn số chuyến ở cột V nếu tìm thấy trong một dòng dữ liệu duy nhất
+(nhiều ô chuyến giống nhau trong cùng dòng vẫn được chọn); nếu chuyến xuất hiện
+trên nhiều dòng hoặc không tìm thấy, bạn sẽ được nhắc chọn thủ công. Hãng tàu
+lấy từ cột G; EMC, MSK và HPL được đối chiếu với nhãn hãng tương ứng, còn
+trường hợp không tìm thấy kết quả duy nhất sẽ yêu cầu chọn thủ công.
 
 ## Thiết lập thông tin đăng nhập HICT
 

@@ -37,8 +37,19 @@ CONTAINER_TYPES = {
     },
 }
 
-SHIPPING_LINE_SEARCH = {
-    "msk": "mae",
+SHIPPING_LINES = {
+    "emc": {
+        "search": "emc",
+        "label": "EMC : EVER GREEN",
+    },
+    "msk": {
+        "search": "mae",
+        "label": "MAE : MAERSK LINE",
+    },
+    "hpl": {
+        "search": "hlc",
+        "label": "HLC : Hapag Lloyd",
+    },
 }
 
 
@@ -114,19 +125,27 @@ def select_vessel(page, data, toolbar) -> None:
 
 
 def select_voyage(page, voyage: str) -> tuple[bool, str]:
-    """Select the voyage cell only when an exact, visible match is unique."""
+    """Select an exact voyage match when it appears in only one visible row."""
     voyage = str(voyage or "").strip()
     if not voyage:
         return False, "chưa có số chuyến từ Google Sheets"
 
     page.wait_for_timeout(SELECT_SEARCH_DELAY)
-    cells = page.get_by_role("gridcell", name=voyage, exact=True)
+    rows = page.get_by_role("row")
     try:
-        visible_cells = []
-        for index in range(cells.count()):
-            cell = cells.nth(index)
-            if cell.is_visible():
-                visible_cells.append(cell)
+        matching_rows = []
+        for index in range(rows.count()):
+            row = rows.nth(index)
+            if not row.is_visible():
+                continue
+            cells = row.get_by_role("gridcell", name=voyage, exact=True)
+            visible_cells = []
+            for cell_index in range(cells.count()):
+                cell = cells.nth(cell_index)
+                if cell.is_visible():
+                    visible_cells.append(cell)
+            if visible_cells:
+                matching_rows.append(visible_cells[0])
     except PlaywrightError as error:
         if page.is_closed():
             raise RuntimeError(
@@ -134,13 +153,13 @@ def select_voyage(page, voyage: str) -> tuple[bool, str]:
             ) from error
         return False, f"không thể kiểm tra kết quả số chuyến ({error})"
 
-    if not visible_cells:
+    if not matching_rows:
         return False, f"không tìm thấy số chuyến chính xác {voyage}"
-    if len(visible_cells) > 1:
-        return False, f"có nhiều kết quả cho số chuyến {voyage}"
+    if len(matching_rows) > 1:
+        return False, f"có nhiều dòng dữ liệu cho số chuyến {voyage}"
 
     try:
-        visible_cells[0].dblclick(timeout=TIMEOUT)
+        matching_rows[0].dblclick(timeout=TIMEOUT)
     except PlaywrightError as error:
         if page.is_closed():
             raise RuntimeError(
@@ -262,6 +281,12 @@ def choose_dropdown(
         f"Hãy tự chọn giá trị phù hợp trong trường {selector} trên website, "
         "sau đó nhấn PLAY để nhập trường tiếp theo.",
     )
+    if selector == "#rc_select_0":
+        carrier = page.locator(selector).locator(
+            "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), "
+            "' '), ' ant-select ')][1]"
+        ).locator(".ant-select-selection-item")
+        print(f"Hãng tàu đã chọn thủ công: {carrier.inner_text().strip()}")
 
 
 def abbreviation_pattern(abbreviation: str) -> re.Pattern:
@@ -275,7 +300,20 @@ def abbreviation_pattern(abbreviation: str) -> re.Pattern:
 def shipping_line_search_term(shipping_line: str) -> str:
     """Return a configured search alias or the original shipping-line code."""
     code = str(shipping_line or "").strip()
-    return SHIPPING_LINE_SEARCH.get(code.casefold(), code)
+    configured = SHIPPING_LINES.get(code.casefold())
+    return configured["search"] if configured else code
+
+
+def shipping_line_option_pattern(shipping_line: str) -> re.Pattern:
+    """Match the configured carrier label exactly, or use the code abbreviation."""
+    code = str(shipping_line or "").strip()
+    configured = SHIPPING_LINES.get(code.casefold())
+    if configured:
+        return re.compile(
+            rf"^{re.escape(configured['label'])}$",
+            re.IGNORECASE,
+        )
+    return abbreviation_pattern(shipping_line_search_term(code))
 
 
 def port_pattern(port_name: str) -> re.Pattern:
@@ -305,7 +343,7 @@ def add_container(page, data: dict, container: dict, index: int, toolbar) -> Non
         page,
         "#rc_select_0",
         shipping_search,
-        abbreviation_pattern(shipping_search),
+        shipping_line_option_pattern(shipping_code),
         toolbar=toolbar,
         fallback_search_text=shipping_search[:1],
     )
