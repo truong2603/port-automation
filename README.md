@@ -93,6 +93,14 @@ trên nhiều dòng hoặc không tìm thấy, bạn sẽ được nhắc chọn
 lấy từ cột G; EMC, MSK và HPL được đối chiếu với nhãn hãng tương ứng, còn
 trường hợp không tìm thấy kết quả duy nhất sẽ yêu cầu chọn thủ công.
 
+Nếu tên `port_of_discharge` hoặc `final_port` trên Sheet không khớp option
+HATECO, sau khi chọn thủ công hãy thêm cấu hình vào `PORT_OPTIONS` trong
+[`automation/hateco.py`](automation/hateco.py). Dùng tên trên Sheet làm key,
+`search` là từ khóa tìm trong dropdown và `label` là nhãn option đầy đủ, ví dụ:
+`"sheet port name": {"search": "CODE", "label": "CODE : Actual Port"}`.
+Cấu hình này dùng cho cả POD và FPOD; các cảng chưa cấu hình vẫn dùng cách tìm
+hiện tại.
+
 ## Thiết lập thông tin đăng nhập HICT
 
 Nên cung cấp mật khẩu bằng biến môi trường trong PowerShell:
@@ -122,6 +130,13 @@ cột C và được bỏ dấu trước khi điền vào Shipper Name. Commodit
 Các dòng có chung tàu, chuyến và thông tin cấp Booking được xử lý trong cùng
 một biểu mẫu như quy trình NDV hiện có; người đại diện và số điện thoại giữ
 các giá trị NDV đã cấu hình.
+
+Nếu tên cảng NDV trên Sheet không khớp tên/mã option của SmartPort, sau khi
+chọn thủ công hãy thêm alias vào `PORT_OPTION_ALIASES` trong
+[`automation/NDV.py`](automation/NDV.py), dùng tên trên Sheet làm key và mã
+option SmartPort làm value (ví dụ `"laem chabang": "THLCH"`). Alias được dùng
+cho cảng POD và FPOD; các tên không có trong dictionary tiếp tục được xử lý
+bằng logic chọn option hiện tại.
 
 **Lưu ý bảo mật:** cấu hình hiện tại trong `config/hict_config.py` vẫn có một giá trị mật khẩu mặc định được ghi trực tiếp trong source. Nếu không đặt `HICT_PASSWORD`, chương trình sẽ dùng giá trị fallback đó; vì vậy kiểm tra mật khẩu rỗng trong `automation/hict.py` không bắt buộc biến môi trường trong trạng thái hiện tại. Không nên chia sẻ hoặc phát hành cấu hình này như hiện tại; cần xóa fallback và yêu cầu biến môi trường trước khi dùng thực tế.
 

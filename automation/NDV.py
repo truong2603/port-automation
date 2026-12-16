@@ -35,6 +35,10 @@ DATA = {
     "shipper_tel": "0866070919",
 }
 
+PORT_OPTION_ALIASES = {
+    "laem chabang": "THLCH",
+}
+
 
 # =====================================================
 # 3. MỞ WEBSITE
@@ -69,6 +73,7 @@ def login(page, data: dict, toolbar) -> None:
 
         page.locator("#username").fill(username)
         page.locator("#password").fill(password)
+        page.locator("#loginCaptcha").click()
 
         port_dialog = page.get_by_role(
             "dialog",
@@ -201,6 +206,12 @@ def select_option_by_value_or_label(page, selector: str, requested: str) -> None
         )
 
     select.select_option(value=matches[0]["value"])
+
+
+def resolve_port_option(requested: str) -> str:
+    """Map a spreadsheet port name to a known SmartPort option value."""
+    port_name = str(requested or "").strip()
+    return PORT_OPTION_ALIASES.get(port_name.casefold(), port_name)
 
 
 # =====================================================
@@ -345,10 +356,10 @@ def fill_container(page, data: dict) -> None:
     ).select_option(data["operation_code"])
 
     select_option_by_value_or_label(
-        page, "#input_POD", data["port_transship"]
+        page, "#input_POD", resolve_port_option(data["port_transship"])
     )
     select_option_by_value_or_label(
-        page, "#input_FPOD", data["port_transship"]
+        page, "#input_FPOD", resolve_port_option(data["port_transship"])
     )
 
     print(f"Đã nhập thông tin chung cho {len(containers)} container.")
@@ -366,7 +377,6 @@ def save_container(page, data: dict, toolbar) -> None:
     for index, container in enumerate(containers, start=1):
         page.locator("#input_ContainerNo").fill(container["container"])
         page.locator("#input_Sealno").fill(container["seal"])
-        print(container["iso_sizetype"])
         page.locator("#input_IsoSizetype").select_option(container["iso_sizetype"])
         page.locator("#input_Commodity").fill(container["commodity"])
         page.locator("#input_MCWeight").fill(container["mc_weight"])

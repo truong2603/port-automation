@@ -52,6 +52,10 @@ SHIPPING_LINES = {
     },
 }
 
+PORT_OPTIONS = {
+    # Add manually selected ports as: "sheet name": {"search": "...", "label": "..."}
+}
+
 
 def get_login_credentials() -> tuple[str, str]:
     username = os.getenv("HATECO_USERNAME", "0201816006").strip()
@@ -221,6 +225,7 @@ def choose_dropdown(
     toolbar=None,
     fallback_search_text: str = "",
     result_index: int = -1,
+    manual_port_name: str = "",
 ) -> None:
     try:
         search = page.locator(selector)
@@ -287,6 +292,16 @@ def choose_dropdown(
             "' '), ' ant-select ')][1]"
         ).locator(".ant-select-selection-item")
         print(f"Hãng tàu đã chọn thủ công: {carrier.inner_text().strip()}")
+    elif selector in ("#rc_select_3", "#rc_select_4") and manual_port_name:
+        selected_port = page.locator(selector).locator(
+            "xpath=ancestor::div[contains(concat(' ', normalize-space(@class), "
+            "' '), ' ant-select ')][1]"
+        ).locator(".ant-select-selection-item").inner_text().strip()
+        print(
+            "Dòng thêm vào PORT_OPTIONS:\n"
+            f"    {manual_port_name.strip()!r}: "
+            f"{{'search': {search_text!r}, 'label': {selected_port!r}}},"
+        )
 
 
 def abbreviation_pattern(abbreviation: str) -> re.Pattern:
@@ -326,6 +341,25 @@ def port_pattern(port_name: str) -> re.Pattern:
     )
 
 
+def port_search_term(port_name: str) -> str:
+    """Return a configured search alias or the existing first-three-char term."""
+    name = str(port_name or "")
+    configured = PORT_OPTIONS.get(name.strip().casefold())
+    return configured["search"] if configured else name[:3]
+
+
+def port_option_pattern(port_name: str) -> re.Pattern:
+    """Match a configured port label exactly, or use the existing port pattern."""
+    name = str(port_name or "").strip()
+    configured = PORT_OPTIONS.get(name.casefold())
+    if configured:
+        return re.compile(
+            rf"^{re.escape(configured['label'])}$",
+            re.IGNORECASE,
+        )
+    return port_pattern(name)
+
+
 def add_container(page, data: dict, container: dict, index: int, toolbar) -> None:
     print(f"\n[5] NHẬP CONTAINER {index}: {container['number']}")
     page.get_by_role("button", name="plus-circle Thêm container").click()
@@ -350,17 +384,19 @@ def add_container(page, data: dict, container: dict, index: int, toolbar) -> Non
     choose_dropdown(
         page,
         "#rc_select_3",
-        data["port_of_discharge"][:3],
-        port_pattern(data["port_of_discharge"]),
+        port_search_term(data["port_of_discharge"]),
+        port_option_pattern(data["port_of_discharge"]),
         toolbar=toolbar,
+        manual_port_name=data["port_of_discharge"],
     )
     choose_dropdown(
         page,
         "#rc_select_4",
-        data["final_port"][:3],
-        port_pattern(data["final_port"]),
+        port_search_term(data["final_port"]),
+        port_option_pattern(data["final_port"]),
         toolbar=toolbar,
         result_index=2,
+        manual_port_name=data["final_port"],
     )
 
     fill_field(

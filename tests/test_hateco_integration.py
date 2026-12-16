@@ -5,8 +5,11 @@ from automation.hateco import (
     build_booking_data,
     build_job_data,
     add_container,
+    choose_dropdown,
     select_vessel,
     select_voyage,
+    port_option_pattern,
+    port_search_term,
     shipping_line_option_pattern,
     shipping_line_search_term,
 )
@@ -148,6 +151,102 @@ class HATECOShippingLineSearchTests(unittest.TestCase):
         self.assertEqual(carrier_choice[1], "#rc_select_0")
         self.assertEqual(carrier_choice[2], "hlc")
         self.assertRegex("HLC : Hapag Lloyd", carrier_choice[3])
+        wait_for_user_mock.assert_called_once()
+
+
+class HATECOPortOptionTests(unittest.TestCase):
+    def test_keeps_existing_search_and_matching_for_unconfigured_ports(self):
+        self.assertEqual(port_search_term("Los Angeles"), "Los")
+        self.assertRegex("USLAX : Los Angeles", port_option_pattern("Los Angeles"))
+
+    def test_uses_configured_search_and_exact_label(self):
+        configured_ports = {
+            "sheet name": {
+                "search": "CODE",
+                "label": "CODE : Actual Port",
+            },
+        }
+
+        with patch("automation.hateco.PORT_OPTIONS", configured_ports):
+            self.assertEqual(port_search_term(" SHEET NAME "), "CODE")
+            pattern = port_option_pattern("Sheet Name")
+
+        self.assertRegex("CODE : Actual Port", pattern)
+        self.assertNotRegex("CODE : Actual Port EXTRA", pattern)
+
+    @patch("automation.hateco.wait_for_user")
+    @patch("automation.hateco.choose_dropdown")
+    @patch("automation.hateco.fill_field")
+    def test_container_form_uses_port_aliases_for_pod_and_final_port(
+        self, fill_field_mock, choose_dropdown_mock, wait_for_user_mock
+    ):
+        page = Mock()
+        data = {
+            "booking": "BOOKING-1",
+            "shipping_line": "HPL",
+            "port_of_discharge": "Sheet POD",
+            "final_port": "Sheet FPOD",
+            "containers": [{"number": "CONT-1"}],
+        }
+        container = {
+            "number": "CONT-1",
+            "commodity": "Cargo",
+            "weight": "1000",
+            "container_type": "40HC",
+            "seal": "SEAL-1",
+        }
+        configured_ports = {
+            "sheet pod": {"search": "POD", "label": "POD1 : Real POD"},
+            "sheet fpod": {"search": "FPOD", "label": "FPOD1 : Real FPOD"},
+        }
+
+        with patch("automation.hateco.PORT_OPTIONS", configured_ports), patch(
+            "builtins.print"
+        ):
+            add_container(page, data, container, 1, Mock())
+
+        pod_call = choose_dropdown_mock.call_args_list[1]
+        self.assertEqual(pod_call.args[1:3], ("#rc_select_3", "POD"))
+        self.assertRegex("POD1 : Real POD", pod_call.args[3])
+        self.assertEqual(pod_call.kwargs["manual_port_name"], "Sheet POD")
+        fpod_call = choose_dropdown_mock.call_args_list[2]
+        self.assertEqual(fpod_call.args[1:3], ("#rc_select_4", "FPOD"))
+        self.assertRegex("FPOD1 : Real FPOD", fpod_call.args[3])
+        self.assertEqual(fpod_call.kwargs["result_index"], 2)
+        self.assertEqual(fpod_call.kwargs["manual_port_name"], "Sheet FPOD")
+
+    @patch("automation.hateco.wait_for_user")
+    @patch("builtins.print")
+    def test_prints_copyable_port_option_after_manual_selection(
+        self, print_mock, wait_for_user_mock
+    ):
+        page = Mock()
+        search = Mock()
+        select = Mock()
+        selection_item = Mock()
+        options = Mock()
+        page.locator.return_value = search
+        search.locator.return_value = select
+        select.locator.return_value = selection_item
+        selection_item.count.return_value = 1
+        selection_item.inner_text.return_value = "CODE : Actual Port"
+        page.get_by_text.return_value = options
+        options.count.return_value = 0
+
+        choose_dropdown(
+            page,
+            "#rc_select_3",
+            "CODE",
+            port_option_pattern("Sheet Port"),
+            toolbar=Mock(),
+            manual_port_name="Sheet Port",
+        )
+
+        output = "\n".join(str(call.args[0]) for call in print_mock.call_args_list)
+        self.assertIn(
+            "'Sheet Port': {'search': 'CODE', 'label': 'CODE : Actual Port'},",
+            output,
+        )
         wait_for_user_mock.assert_called_once()
 
 

@@ -6,6 +6,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from automation.NDV import (
     build_booking_data,
     build_job_data,
+    resolve_port_option,
     select_voyage,
     select_option_by_value_or_label,
 )
@@ -197,6 +198,12 @@ class NDVSelectOptionTests(unittest.TestCase):
 
         with self.assertRaisesRegex(ValueError, "Unknown port.*SGSIN"):
             select_option_by_value_or_label(self.page, "#input_POD", "Unknown port")
+
+    def test_resolves_manual_port_alias_case_insensitively(self):
+        self.assertEqual(resolve_port_option(" LAEM CHABANG "), "THLCH")
+
+    def test_keeps_unconfigured_port_names_unchanged(self):
+        self.assertEqual(resolve_port_option("Singapore"), "Singapore")
 
 
 if __name__ == "__main__":
