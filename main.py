@@ -14,6 +14,7 @@ from config.hict_config import DATA
 
 
 PORT_FILTERS = ("Tất cả", "HICT", "NDV", "HATECO", "Cảng 2", "Cảng 3")
+STATUS_FILTERS = ("Tất cả", "Hoàn thành", "Chưa hoàn thành")
 DATE_FORMATS = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y", "%d/%m/%y")
 DEFAULT_SHEET_URL = (
     "https://docs.google.com/spreadsheets/d/1QKWLK7m7F3JmHQ8calLS42gok_EyeQUHHt9yVPfv_Qg/"
@@ -116,6 +117,23 @@ def _matches_date(value, query):
     return bool(normalized_query and _normalize_search_date(value) == normalized_query)
 
 
+def _today_search_date(now=None):
+    current = now or datetime.now()
+    return current.strftime("%d/%m/%Y")
+
+
+def _matches_status(status, status_filter):
+    status_filter = str(status_filter or "").strip()
+    if status_filter in ("", "Tất cả"):
+        return True
+    status = str(status or "").strip()
+    if status_filter == "Hoàn thành":
+        return status == "Hoàn thành"
+    if status_filter == "Chưa hoàn thành":
+        return status != "Hoàn thành"
+    return True
+
+
 def _port_group(port):
     normalized = str(port or "").strip().upper()
     if "HICT" in normalized:
@@ -200,7 +218,8 @@ class SheetJobSelector:
         )
         self.month = tk.StringVar()
         self.port_filter = tk.StringVar(value="Tất cả")
-        self.search_date = tk.StringVar()
+        self.status_filter = tk.StringVar(value="Tất cả")
+        self.search_date = tk.StringVar(value=_today_search_date())
         self.search_booking = tk.StringVar()
         self.search_container = tk.StringVar()
         self._build_interface()
@@ -413,6 +432,19 @@ class SheetJobSelector:
         self.container_entry = container_field.entry
         container_field.grid(row=0, column=5, sticky="ew", padx=(8, 0))
         self.container_entry.bind("<Return>", self._render_jobs)
+        ttk.Label(filters, text="Trạng thái", style="Card.TLabel").grid(
+            row=0, column=6, sticky="w", padx=(18, 0)
+        )
+        self.status_combo = ttk.Combobox(
+            filters,
+            textvariable=self.status_filter,
+            state="readonly",
+            values=STATUS_FILTERS,
+            width=16,
+            style="TCombobox",
+        )
+        self.status_combo.grid(row=0, column=7, sticky="ew", padx=(8, 0))
+        self.status_combo.bind("<<ComboboxSelected>>", self._render_jobs)
         self.search_date.trace_add("write", lambda *_args: self._render_jobs())
         self.search_booking.trace_add("write", lambda *_args: self._render_jobs())
         self.search_container.trace_add("write", lambda *_args: self._render_jobs())
@@ -524,12 +556,14 @@ class SheetJobSelector:
         for item in self.tree.get_children():
             self.tree.delete(item)
         selected_port = self.port_filter.get()
+        selected_status = self.status_filter.get()
         date_query = self.search_date.get()
         booking_query = self.search_booking.get().strip().casefold()
         container_query = self.search_container.get().strip().casefold()
         self.visible_jobs = [
             job for job in self.jobs
             if selected_port == "Tất cả" or _port_group(job.get("port")) == selected_port
+            if _matches_status(job.get("status"), selected_status)
             if _matches_date(job.get("date"), date_query)
             if booking_query in str(job.get("booking") or "").casefold()
             if container_query in str(job.get("container") or "").casefold()

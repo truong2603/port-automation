@@ -32,10 +32,10 @@ def customer_information(page, jobs, toolbar):
     fill_force(page.locator("#ITEM_COUNT"), len(jobs))
 
     page.locator(".panel-body > div:nth-child(3)").first.click()
-    wait_for_user(
-        toolbar,
-        "Kiểm tra thông tin khách hàng và MST trên website. Nhấn PLAY để tiếp tục lưu.",
-    )
+    # wait_for_user(
+    #     toolbar,
+    #     "Kiểm tra thông tin khách hàng và MST trên website. Nhấn PLAY để tiếp tục lưu.",
+    # )
     page.get_by_role("button", name="Lưu thông tin").click()
     page.get_by_role("columnheader", name="Column ORDER DETAIL NO").click()
     page.locator("#slxOperMethod").wait_for(state="visible", timeout=TIMEOUT)
@@ -181,10 +181,10 @@ def declare_customs(page, toolbar, job, update_all):
     customs_id_field.click()
     customs_id_field.fill(str(job["booking"]))
 
-    wait_for_user(
-        toolbar,
-        "Kiểm tra thông tin khai báo hải quan. Nhấn PLAY để xác nhận lưu.",
-    )
+    # wait_for_user(
+    #     toolbar,
+    #     "Kiểm tra thông tin khai báo hải quan. Nhấn PLAY để xác nhận lưu.",
+    # )
     page.get_by_role("button", name="Lưu", exact=True).click()
 
     if update_all:
