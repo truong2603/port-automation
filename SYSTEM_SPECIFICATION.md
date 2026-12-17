@@ -25,7 +25,7 @@
 
 Đã khảo sát các module Python, cấu hình, dependency, giao diện, kiểm thử và tài liệu đi kèm. Tài liệu mô tả hành vi có thể truy vết trong source hiện tại; không coi mô tả trong README/comment là bằng chứng thay thế cho implementation.
 
-Working tree có thay đổi chưa commit tại `automation/hict.py`, `common/helpers.py`, `tests/test_helpers.py` và `automation_error.png`. Vì vậy đây là đặc tả **checkout hiện tại**, không khẳng định mọi điểm đều trùng với commit đã phát hành. Nội dung ảnh lỗi và các file credential không được mở hoặc chép vào tài liệu.
+Đây là đặc tả source tại thời điểm khảo sát, không khẳng định mọi điểm đều trùng với commit đã phát hành. Nội dung ảnh lỗi và các file credential không được mở hoặc chép vào tài liệu.
 
 ### 1.2 Nhãn bằng chứng
 
@@ -51,7 +51,7 @@ Working tree có thay đổi chưa commit tại `automation/hict.py`, `common/he
 | Mục đích | Ứng dụng desktop đọc danh sách công việc container từ Google Sheets, cho phép người dùng lọc/chọn dòng và tự động thao tác biểu mẫu trên cổng ePort HICT bằng trình duyệt. |
 | Bài toán | Hỗ trợ nhập dữ liệu đăng ký container và khai báo số quản lý hàng hóa trên HICT theo từng dòng Sheet. |
 | Người sử dụng | Nhân viên vận hành có quyền đọc spreadsheet, tài khoản HICT và khả năng xử lý OTP/thông báo thủ công. Vai trò/phân quyền tổ chức cụ thể: **UNKNOWN**. |
-| Phạm vi website | HICT được triển khai; Cảng 2 và Cảng 3 chỉ có placeholder. |
+| Phạm vi website | Quy trình được triển khai cho HICT, NDV và HATECO; Cảng 2 và Cảng 3 không được hỗ trợ. |
 | Kiểu ứng dụng | Desktop Tkinter; Playwright điều khiển Chromium hiển thị (headed). |
 | Lưu trữ | Không có database nội bộ; Google Sheets là nguồn đọc. Tác vụ được lưu trên website HICT bằng UI automation. |
 | Giới hạn chính | Phụ thuộc selector, nhãn tiếng Việt, cấu trúc DOM và quy tắc dữ liệu của HICT; không có API HICT trực tiếp, retry nghiệp vụ, hoặc đồng bộ trạng thái ngược về Sheet. |
@@ -123,8 +123,8 @@ flowchart LR
     TB --> Q[Queue + threading Events]
     TB --> WORKER[Worker automation]
     WORKER --> HICT[automation/hict.py]
-    WORKER --> P2[automation/port_2.py placeholder]
-    WORKER --> P3[automation/port_3.py placeholder]
+    WORKER --> NDV[automation/NDV.py]
+    WORKER --> HATECO[automation/hateco.py]
     HICT --> HELP[common/helpers.py]
     HICT --> CFG[config/hict_config.py]
     HICT --> PW[Playwright Sync API]
@@ -134,12 +134,12 @@ flowchart LR
 
 ### 4.2 Module và phụ thuộc
 
-- `main.py` → `common.google_sheet`, `common.toolbar`, `automation.hict`, `automation.port_2`, `automation.port_3`, `config.hict_config`.
+- `main.py` → `common.google_sheet`, `common.toolbar`, `automation.NDV`, `automation.hateco`, `automation.hict`, `config.hict_config`.
 - `automation.hict` → Playwright, `config.hict_config`, `common.constants`, `common.helpers`.
 - `common.google_sheet` → Google API/OAuth được import trễ khi tạo service.
 - `common.toolbar` → Tkinter, `queue`, `threading`.
 - `common.helpers` → Playwright locator/page thông qua duck typing, `Decimal`, `json`, `Path`, `common.constants`.
-- `automation.port_2`/`port_3` chỉ gửi trạng thái placeholder.
+- Cảng 2 và Cảng 3 không có module hay handler trong checkout.
 - Không tìm thấy chu trình gọi vào cơ sở dữ liệu nội bộ hoặc API backend riêng.
 
 ### 4.3 Điểm khởi chạy
@@ -147,33 +147,29 @@ flowchart LR
 - Chạy GUI: `python main.py`; cuối file gọi `SheetJobSelector().run()` khi là module chính.
 - `SheetJobSelector.run()` vào Tkinter `mainloop()`.
 - `FloatingToolbar.run()` tạo cửa sổ điều khiển và mainloop riêng, được gọi đồng bộ từ thao tác bắt đầu job.
-- `test.py` theo README được mô tả là launcher tương thích, nhưng nội dung source hiện tại chứa dữ liệu vận hành tĩnh và **không phải launcher**. Không dùng file này làm entry point.
+- `test.py` từng chứa dữ liệu vận hành tĩnh, không phải launcher và không được entry point tham chiếu; file đã được loại khỏi project.
 
 ## 5. Kiểm kê source code
 
 | Đường dẫn | Vai trò và hành vi |
 |---|---|
-| `main.py` | GUI, chuẩn hóa/tìm ngày, nhận diện cảng, validate jobs, nhóm và dispatch job, kết nối/đọc Sheet, lọc và chọn các dòng. Điểm chạy chính là `SheetJobSelector().run()`. |
+| `main.py` | GUI, chuẩn hóa/tìm ngày, nhận diện HICT/NDV/HATECO, validate jobs, nhóm và dispatch job, kết nối/đọc Sheet, lọc và chọn các dòng. Điểm chạy chính là `SheetJobSelector().run()`. |
 | `common/google_sheet.py` | Parse URL/ID spreadsheet, OAuth, tạo Sheets service, liệt kê tab, tải vùng dữ liệu và định dạng màu, ánh xạ thành job. Đọc-only theo OAuth scope. |
 | `common/toolbar.py` | Tạo toolbar nổi PLAY/PAUSE/STOP; worker thread; queue trạng thái; ẩn/hiện, kéo cửa sổ, đóng/dừng. |
 | `common/helpers.py` | Checkpoint và tín hiệu stop; điền/chọn trường; đổi VGM; can thiệp thủ công; ảnh lỗi; watcher dialog/popup; wrapper `run_field` và `run_stage`. |
 | `common/constants.py` | `TIMEOUT=15000` ms và `SELECT_SEARCH_DELAY=1000` ms. |
 | `common/__init__.py` | Đánh dấu package tiện ích dùng chung. |
 | `automation/hict.py` | Đăng nhập HICT, mở đăng ký, nhập thông tin khách hàng/container, lưu container, khai báo hải quan và đóng browser context. |
-| `automation/port_2.py` | Chỉ gửi thông báo Cảng 2 chưa được cấu hình; không thao tác website. |
-| `automation/port_3.py` | Chỉ gửi thông báo Cảng 3 chưa được cấu hình; không thao tác website. |
 | `automation/__init__.py` | Đánh dấu package quy trình cảng. |
 | `config/hict_config.py` | URL HICT, thông tin đăng nhập lấy từ env hoặc fallback tĩnh, mặc định `operation` và `certified_place`. Không chép giá trị credential vào đây. |
 | `config/__init__.py` | Đánh dấu package cấu hình. |
 | `tests/test_google_sheet.py` | Test parse cột, row number, bỏ dòng rỗng, trạng thái màu, VGM raw numeric, range và spreadsheet ID. |
 | `tests/test_helpers.py` | Test checkpoint, popup watchers, điền/chọn trường, cổng và VGM. |
-| `tests/test_main.py` | Test lọc ngày. |
+| `tests/test_main.py` | Test nhận diện cảng được hỗ trợ, lọc ngày và trạng thái. |
 | `requirements.txt` | Các dependency trực tiếp với lower-bound, không khóa chính xác phiên bản. |
-| `.gitignore` | Bỏ qua `credentials.json`, biến thể credentials, `__pycache__`, `.venv`. Token OAuth nằm ngoài project. |
+| `.gitignore` | Bỏ qua credentials, ảnh lỗi được tạo tự động, `__pycache__` và `.venv`. Token OAuth nằm ngoài project. |
 | `README.md` | Hướng dẫn/khái quát; một số phần không khớp code hiện tại, xem mục 13. |
 | `LUONG_CHAY.md` | Luồng nghiệp vụ dạng tài liệu; có chỗ mô tả parser theo tiêu đề nhưng code dùng cột cố định. |
-| `test.py` | Có dữ liệu vận hành tĩnh; không được import bởi entry point đã xác định. Nội dung dữ liệu không được sao chép. Tác dụng runtime khác: **NOT FOUND**. |
-| `automation_error.png` | Ảnh hiện diện trong working tree; nội dung không được mở/đánh giá. Có thể là output ảnh lỗi theo tên file; nguồn gốc chính xác: **NEEDS VERIFICATION**. |
 | `credentials.json` | OAuth client file hiện diện; nội dung không được đọc hoặc đưa vào tài liệu. `.gitignore` loại trừ tên này. |
 
 ### 5.1 Hàm quan trọng theo module
@@ -182,9 +178,9 @@ flowchart LR
 
 - `_normalize_search_date(value)`: thử các định dạng trong `DATE_FORMATS`, trả `YYYY-MM-DD` hoặc `None`.
 - `_matches_date(value, query)`: query trống khớp tất cả; trước hết thử chuỗi con không phân biệt hoa thường; sau đó so ngày đã chuẩn hóa.
-- `_port_group(port)`: trả `HICT`, `Cảng 2`, `Cảng 3` hoặc `None`.
+- `_port_group(port)`: trả `HICT`, `NDV`, `HATECO` hoặc `None`.
 - `validate_jobs(jobs)`: gom lỗi thiếu credential/Booking/Container/Cảng và cảng không có nhóm handler.
-- `_run_selected_jobs(jobs, toolbar)`: giữ thứ tự dòng trong từng nhóm; chạy nhóm ngoài HICT trước và HICT sau. Cảng 2/3 gọi placeholder.
+- `_run_selected_jobs(jobs, toolbar)`: giữ thứ tự dòng trong từng nhóm; chạy nhóm ngoài HICT trước và HICT sau.
 - `SheetJobSelector`: xây giao diện; `connect()` lấy tabs; `load_month()` đọc dữ liệu; `_render_jobs()` lọc/vẽ; `_toggle_row()` chọn theo cột đầu; `start()` validate và chạy toolbar; `run()` mở mainloop.
 - `RoundedInput`: Canvas vẽ viền input bo góc và đổi màu theo focus; field nhập bên trong là `tk.Entry`.
 
@@ -276,15 +272,15 @@ red - green <= 0.30
 
 ### 6.3 Tìm kiếm, chọn, validate và điều phối
 
-- Cảng được chuẩn hóa `strip().upper()`. Chuỗi chứa `HICT` → HICT; chứa `CẢNG 2`, `CANG 2`, `PORT 2` → Cảng 2; tương tự cho 3; còn lại không có nhóm.
+- Cảng được chuẩn hóa `strip().upper()`. Chuỗi chứa `HICT` → HICT; `HATECO` hoặc `HHIT` → HATECO; `NDV`, `NAM ĐÌNH VŨ` hoặc `NAM DINH VU` → NDV; còn lại không có nhóm.
 - Query ngày rỗng khớp tất cả. Query ngày được so chuỗi con trước; nếu không khớp, cả hai giá trị được parse theo `%Y-%m-%d %H:%M:%S`, `%Y-%m-%d`, `%d/%m/%Y`, `%d/%m/%y`, sau đó so ngày ISO. Chuỗi con cho phép tìm một phần ngày.
 - Booking/Container tìm kiểu contains không phân biệt hoa thường sau khi `strip()`.
 - Ba bộ lọc áp dụng đồng thời; lọc cảng “Tất cả” bỏ qua điều kiện port.
 - Toggle chỉ xảy ra khi click cell cột đầu của Treeview. Khóa chọn là row number.
 - Khi bắt đầu, selected jobs được lấy theo thứ tự `self.jobs`, không theo thứ tự hiển thị sau filter. Lọc ẩn không xóa selection.
-- Validate trước khi mở worker: credential username/password có truthy value; từng job phải có Booking, Container và Cảng; Cảng phải được nhận diện là HICT/Cảng 2/Cảng 3. Không validate MST, VGM, Seal, ISO, tên tàu, ports hoặc voyage.
-- Nhóm jobs theo cảng, giữ thứ tự trong từng nhóm. Các nhóm Cảng 2/3 chạy trước HICT; HICT chạy sau. Thứ tự giữa nhóm 2 và 3 phụ thuộc thứ tự gặp trong input.
-- **Hành vi quan trọng:** validate chấp nhận Cảng 2/3, nhưng worker chỉ gửi thông báo placeholder, không thực hiện đăng ký.
+- Validate trước khi mở worker: credential username/password có truthy value; từng job phải có Booking, Container và Cảng; Cảng phải được nhận diện là HICT/NDV/HATECO. Không validate MST, VGM, Seal, ISO, tên tàu, ports hoặc voyage.
+- Nhóm jobs theo cảng, giữ thứ tự trong từng nhóm. NDV/HATECO chạy trước HICT; HICT chạy sau.
+- Cảng 2, Cảng 3 và các cảng chưa cấu hình đều bị từ chối trước khi mở worker.
 
 ### 6.4 Luồng đăng ký HICT theo thứ tự thực tế
 
@@ -456,7 +452,7 @@ OAuth scope: `https://www.googleapis.com/auth/spreadsheets.readonly`. OAuth clie
 
 - Tkinter window tiêu đề “PORT AUTOMATION - Google Sheets”, kích thước tối thiểu 800×600, phóng to sau idle; dùng ttk theme `clam` nếu có.
 - Khu kết nối: input URL bo góc và nút **Kết nối Sheet**.
-- Khu điều khiển: combobox tab và lọc cảng (`Tất cả`, `HICT`, `Cảng 2`, `Cảng 3`).
+- Khu điều khiển: combobox tab và lọc cảng (`Tất cả`, `HICT`, `NDV`, `HATECO`).
 - Bộ lọc tức thời: Ngày, Số Booking, Container; cập nhật khi gõ và khi Enter.
 - Treeview không dùng native selection; dấu `[ ]`/`[x]` giả lập tại cột Chọn.
 - Các cột hiển thị: Chọn, Ngày, MST, Khách, Booking, Container, Port transship, Port to, Tên tàu, Chuyến tàu, VGM, Cảng ePort, Trạng thái.
@@ -501,7 +497,8 @@ flowchart TD
     I -- đạt --> K[Mở FloatingToolbar]
     K --> L[PLAY chạy worker]
     L --> M[Nhóm theo cảng]
-    M --> N[Cảng 2/3: status placeholder]
+    M --> N[NDV automation]
+    M --> X[HATECO automation]
     M --> O[HICT: login và checkpoint người dùng]
     O --> P[Thông tin khách hàng, kiểm tra rồi lưu]
     P --> Q[Loop từng container: fields → kiểm tra → lưu]
@@ -608,7 +605,7 @@ py -m venv .venv
 ### Bước 3 — Tạo cấu trúc thư mục
 
 - **Mục đích:** Tách GUI, helpers, automation theo cảng và config.
-- **File cần tạo:** `main.py`; `common/{__init__.py,constants.py,google_sheet.py,helpers.py,toolbar.py}`; `automation/{__init__.py,hict.py,port_2.py,port_3.py}`; `config/{__init__.py,hict_config.py}`; `tests/`.
+- **File cần tạo:** `main.py`; `common/{__init__.py,constants.py,google_sheet.py,helpers.py,toolbar.py}`; `automation/{__init__.py,hict.py,NDV.py,hateco.py}`; `config/{__init__.py,hict_config.py}`; `tests/`.
 - **Lệnh PowerShell:**
 
 ```powershell
@@ -644,7 +641,7 @@ $env:GOOGLE_SHEET_URL = "https://docs.google.com/spreadsheets/d/<ID>/edit"
 - **Mục đích:** Kết nối Sheet, hiển thị/filter/select jobs và kiểm tra đầu vào.
 - **File:** `main.py`.
 - **Cấu hình:** Kết nối URL có thể lấy từ env hoặc input; không tái bản spreadsheet ID cụ thể.
-- **Logic bắt buộc:** Giữ bộ lọc/ngày/selection và rule validate như mục 6.3, kể cả việc port2/3 hiện chỉ placeholder.
+- **Logic bắt buộc:** Giữ bộ lọc/ngày/selection và chỉ chấp nhận các cảng có worker: HICT, NDV, HATECO.
 - **Lệnh kiểm tra sau khi tạo module:** `.\.venv\Scripts\python.exe -c "import main; print('main import OK')"`
 - **Kết quả/gate:** GUI hiển thị đúng cột và lọc đúng; một test date có thể chạy bằng unittest.
 
@@ -681,13 +678,13 @@ $env:GOOGLE_SHEET_URL = "https://docs.google.com/spreadsheets/d/<ID>/edit"
 - **Lệnh kiểm tra:** `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_helpers.py" -v`
 - **Kết quả/gate:** Kiểm tra một popup browser dialog, một popup HTML và một alert vẫn mở; xác minh worker không chạy thao tác tiếp theo trước PLAY. Cần xác minh thực tế với website.
 
-### Bước 11 — Tích hợp dispatch và placeholder
+### Bước 11 — Tích hợp dispatch các cảng
 
 - **Mục đích:** Chạy đúng handler theo trường cảng.
-- **File:** `automation/port_2.py`, `automation/port_3.py`, `_run_selected_jobs()` trong `main.py`.
-- **Logic:** Giữ nhóm port và thứ tự hiện tại; port2/3 chỉ báo chưa cấu hình. Muốn tự động hóa các cảng này là tính năng mới, không thuộc parity.
-- **Lệnh kiểm tra:** `.\.venv\Scripts\python.exe -c "from automation import port_2, port_3; print('port placeholders import OK')"`
-- **Kết quả/gate:** Cảng lạ bị validate; port2/3 không được báo nhầm là đã đăng ký thành công.
+- **File:** `automation/NDV.py`, `automation/hateco.py`, `_run_selected_jobs()` trong `main.py`.
+- **Logic:** Chỉ dispatch HICT, NDV và HATECO; cảng khác bị từ chối trong validate.
+- **Lệnh kiểm tra:** `.\.venv\Scripts\python.exe -m unittest discover -s tests -p "test_main.py" -v`
+- **Kết quả/gate:** Cảng chưa triển khai không được mở worker hoặc báo nhầm là đã đăng ký thành công.
 
 ### Bước 12 — Chạy hệ thống
 
@@ -752,7 +749,7 @@ Các test sau **chưa có** trong repository; cần tạo khi có môi trường
 |---|---|---|---|
 | E2E-01 | Sheet thử có tabs và dòng giả lập theo B:V | Kết nối, chọn tab, tải | Tabs theo API order; row mapping, status và bộ lọc giống source. |
 | E2E-02 | Thiếu credential, Booking, Container hoặc cảng; cảng lạ | Chọn job và chạy | Mỗi lỗi được báo trước khi Chromium mở. |
-| E2E-03 | Nhiều job thuộc HICT/Cảng 2/Cảng 3 | Chạy theo input order | Nhóm ngoài HICT trước; thứ tự trong nhóm giữ nguyên; port2/3 chỉ status placeholder. |
+| E2E-03 | Nhiều job thuộc HICT/NDV/HATECO | Chạy theo input order | Nhóm ngoài HICT trước; thứ tự trong nhóm giữ nguyên; cảng chưa hỗ trợ bị validate. |
 | E2E-04 | HICT login hợp lệ và OTP (nếu site yêu cầu) | PLAY, đăng nhập, xử lý OTP thủ công | Login không tự nhập OTP; chờ xác nhận người dùng trước mở registration. |
 | E2E-05 | Form khách hàng có MST sẵn | Chạy phần khách hàng | MST không bị ghi đè; ITEM_COUNT bị ghi đè; người dùng được dừng kiểm tra trước Lưu thông tin. |
 | E2E-06 | Container form có dữ liệu hiện hữu | Chạy field sequence | Field dùng `fill_if_empty` được giữ; VGM/Max Gross luôn ghi đè; phương tiện chỉ default Truck nếu trống. |
@@ -771,12 +768,10 @@ Các test sau **chưa có** trong repository; cần tạo khi có môi trường
 | Nội dung | README/`LUONG_CHAY.md` mô tả | Source hiện tại |
 |---|---|---|
 | Mapping dữ liệu | `LUONG_CHAY.md` nói parser tìm cột theo tiêu đề | `google_sheet.py` dùng vị trí cố định B:V; không đọc header. |
-| `test.py` | README ghi là launcher tương thích | File hiện chứa dữ liệu vận hành tĩnh, không phải launcher. |
 | Giữ nguyên mọi trường | README diễn đạt trường đã có được giữ | Code giữ các trường dùng `fill_if_empty`; VGM/Max Gross luôn overwrite; `ITEM_COUNT` luôn overwrite; cổng chỉ giữ nếu có chữ. |
 | Dừng khi popup | README nói watcher báo trạng thái và không tự đóng | Code hiện còn clear `resume_event` và checkpoint chờ PLAY qua dialog, MutationObserver console callback và locator handler. |
 | Lỗi field/manual | Tài liệu nói người dùng sửa và nhấn PLAY | `run_field` không chạy lại action lỗi; sau khi return false, `container_fields` false và HICT flow raise/kết thúc. |
 | Trạng thái Sheet | Mô tả vàng là hoàn thành | Code thực sự đọc màu của bất kỳ cell nào trong vùng B:V và không ghi trạng thái ngược về Sheet. |
-| Cảng 2/3 | Được liệt kê như quy trình có thể dispatch | Handler hiện chỉ post status, không làm automation. |
 
 ### 13.2 Logic dễ tái triển khai sai
 
@@ -804,8 +799,7 @@ Các test sau **chưa có** trong repository; cần tạo khi có môi trường
 7. Expected state trên website sau timeout, lỗi validation hoặc đóng browser.
 8. Chính sách bảo quản/xóa ảnh lỗi, token, log và dữ liệu vận hành.
 9. Phiên bản Python chính thức, OS ngoài Windows, build installer, deploy/upgrade/rollback.
-10. Nội dung dữ liệu của file `test.py` không được đưa vào tài liệu; không thể xác định có công cụ nội bộ nào dùng file này.
-11. Working tree chưa sạch; không có lịch sử commit trong tài liệu để xác định thay đổi nào là baseline phát hành.
+10. Working tree chưa sạch; không có lịch sử commit trong tài liệu để xác định thay đổi nào là baseline phát hành.
 
 ## 14. Tự đánh giá khả năng tái tạo
 

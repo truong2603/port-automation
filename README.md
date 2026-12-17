@@ -6,14 +6,12 @@
 
 | File | Vai trò |
 |---|---|
-| `main.py` | Giao diện kết nối Google Sheets, tìm theo ngày/Booking/Container, lọc cảng, chọn công việc và khởi chạy worker. |
-| `test.py` | Launcher tương thích, chuyển tiếp tới cùng giao diện trong `main.py`. |
+| `main.py` | Giao diện kết nối Google Sheets, tìm theo ngày/Booking/Container, lọc cảng HICT/NDV/HATECO/VIP GREEN, chọn công việc và khởi chạy worker. |
 | `common/google_sheet.py` | OAuth Google Sheets, lưu/refresh token và đọc các cột cố định từ dòng 12. |
 | `automation/hict.py` | Quy trình HICT. Đăng nhập một lần rồi xử lý tuần tự các dòng được chọn; trường đã có dữ liệu được giữ nguyên. |
 | `automation/NDV.py` | Quy trình SmartPort Nam Đình Vũ; dữ liệu Booking/Container được ánh xạ từ từng dòng Google Sheets được chọn. |
 | `automation/hateco.py` | Quy trình ePort HATECO; dữ liệu tàu, Booking, container và khách hàng được ánh xạ từ Google Sheets theo cùng mô hình worker với NDV. |
-| `automation/port_2.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 2 chưa được triển khai. |
-| `automation/port_3.py` | Placeholder: chỉ thông báo rằng quy trình Cảng 3 chưa được triển khai. |
+| `automation/vipGreen.py` | Quy trình ePort VIP Green; dữ liệu MST, tàu/chuyến, Booking, container và hàng hóa được ánh xạ từ Google Sheets, có checkpoint trên toolbar. |
 | `common/toolbar.py` | Lớp `FloatingToolbar`: giao diện PLAY / PAUSE / STOP, hiển thị trạng thái và chạy worker trong thread riêng. |
 | `common/helpers.py` | Các helper dùng chung: điền/chọn trường, checkpoint, chờ người dùng, xử lý can thiệp thủ công, chụp ảnh lỗi và theo dõi popup. |
 | `common/constants.py` | Thời hạn chờ mặc định của Playwright và độ trễ tìm kiếm danh sách. |
@@ -28,7 +26,7 @@ Các hàm Python có docstring giải thích mục đích, hành vi và một s�
 1. Chạy `main.py`, nhập link Google Sheets và bấm **Kết nối Sheet**.
 2. Lần đầu, đăng nhập/ủy quyền trong trình duyệt Google. Token được lưu trong thư mục cấu hình người dùng để tái sử dụng khi còn hiệu lực.
 3. Ứng dụng tự chọn tab đầu tiên; có thể đổi tab trong danh sách. Dữ liệu bắt đầu từ dòng 12.
-4. Tìm theo ngày hoặc số Booking, lọc theo cảng (HICT, NDV, Cảng 2 hoặc Cảng 3) nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**.
+4. Tìm theo ngày hoặc số Booking, lọc theo cảng (HICT, NDV hoặc HATECO) nếu muốn, tích chọn các dòng cần chạy rồi bấm **Chạy dòng đã chọn**. Dòng thuộc cảng chưa hỗ trợ sẽ bị từ chối trước khi mở trình duyệt.
 5. Toolbar PLAY / PAUSE / STOP được mở ở góc trên bên phải màn hình; vùng **THÔNG BÁO** hiển thị trạng thái và yêu cầu xử lý popup. Chromium mở ở chế độ phóng đại thông thường (không phải fullscreen F11), với viewport khớp kích thước cửa sổ. HICT mở biểu mẫu và chuẩn bị thông tin khách hàng một lần. Với mỗi container, worker điền dữ liệu rồi chờ người dùng kiểm tra. Nhấn **PLAY** để worker tự lưu và đóng thông báo **OK**; nếu còn container trong danh sách, worker tự tạo biểu mẫu mới và tiếp tục. NDV chạy các bước hiện có theo toolbar; người dùng nhấn **PLAY** tại các bước cần CAPTCHA, đính kèm file, chọn tàu/chuyến, xác nhận lưu và kiểm tra kết quả.
 6. Sau khi lưu container cuối, worker mở tab **Số quản lý hàng hóa** và tạo khai báo. Người dùng kiểm tra rồi nhấn **PLAY** để lưu; nếu có nhiều container, worker chọn **Cập nhật hàng loạt** và **Xác nhận**, sau đó đóng thông báo thành công và quay về lô đăng ký.
 7. Sau khi hoàn tất, HICT giữ browser mở cho tới khi bấm **STOP**. Khi dừng/đóng toolbar, browser context và browser được đóng, giao diện chọn công việc hiện lại để chọn một lượt khác mà không cần khởi động lại project.
@@ -117,6 +115,19 @@ $env:HICT_USERNAME="0201816006"
 
 Biến môi trường có hiệu lực trong cửa sổ PowerShell hiện tại.
 
+## Thiết lập thông tin đăng nhập VIP Green
+
+Mật khẩu VIP Green bắt buộc được cung cấp bằng biến môi trường:
+
+```powershell
+$env:VIPGREEN_USERNAME="EMAIL_DANG_NHAP"
+$env:VIPGREEN_PASSWORD="MAT_KHAU_CUA_BAN"
+```
+
+Quy trình VIP Green đọc MST ở cột E, tàu/chuyến ở cột U/V, hãng tàu ở cột G,
+Booking ở cột K, container/seal/type/VGM ở cột L/O và hàng hóa ở cột W.
+Các container cùng Booking và cùng thông tin tàu/chuyến được gom trong một lô.
+
 ## Dữ liệu NDV từ Google Sheets
 
 Khi chọn dòng có cảng NDV, ứng dụng lấy `ship_name` làm tàu tìm kiếm và
@@ -162,11 +173,11 @@ Sau đó thêm ánh xạ cảng trong `_port_group()` và worker trong `_run_sel
 
 ## Giới hạn và lưu ý vận hành
 
-- Cảng 2 và Cảng 3 hiện chưa có website, selector hoặc quy trình tự động hóa.
+- Cảng 2 và Cảng 3 chưa có quy trình tự động hóa và không được hỗ trợ; chọn dòng thuộc các cảng này sẽ báo lỗi xác thực.
 - Quy trình HICT phụ thuộc selector và nhãn nút của website; cần kiểm tra thủ công từng bước trước khi sử dụng thật.
 - Không có chức năng vượt hoặc tự động nhập OTP. Nếu website yêu cầu OTP, người dùng phải xác thực trên trình duyệt.
 - Các helper chọn danh sách hiện bấm kết quả đầu tiên đang hiển thị; cần xác nhận đó là giá trị đúng.
 - Popup/dialog được phát hiện để báo trạng thái, nhưng chương trình không tự xử lý hoặc đóng chúng.
 - Nếu thao tác **Lưu** timeout, kiểm tra kết quả trên website trước khi chạy lại để tránh đăng ký trùng.
 - Booking, Container và các trường ISO/Seal/Vessel được đọc từ Sheet đã chọn. Các giá trị HICT còn lại như phương án hạ, đại lý, cảng đi/đến và trọng lượng vẫn dùng mặc định trong `config/hict_config.py`.
-- Tự động hóa HICT hiện được cấu hình; Cảng 2 và Cảng 3 vẫn là placeholder.
+- Quy trình hiện có cho HICT, NDV, HATECO và VIP Green; các cảng khác chưa được hỗ trợ.

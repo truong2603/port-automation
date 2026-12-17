@@ -1,19 +1,18 @@
 """PORT AUTOMATION desktop interface for selecting Google Sheets jobs."""
 
-import importlib
 import math
 import os
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
 
-from automation import NDV as ndv, hateco, hict, port_3
+from automation import NDV as ndv, hateco, hict, vipGreen
 from common.google_sheet import list_month_sheets, read_month_jobs
 from common.toolbar import FloatingToolbar
 from config.hict_config import DATA
 
 
-PORT_FILTERS = ("Tất cả", "HICT", "NDV", "HATECO", "Cảng 2", "Cảng 3")
+PORT_FILTERS = ("Tất cả", "HICT", "NDV", "HATECO", "VIP GREEN")
 STATUS_FILTERS = ("Tất cả", "Hoàn thành", "Chưa hoàn thành")
 DATE_FORMATS = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y", "%d/%m/%y")
 DEFAULT_SHEET_URL = (
@@ -138,14 +137,12 @@ def _port_group(port):
     normalized = str(port or "").strip().upper()
     if "HICT" in normalized:
         return "HICT"
+    if "VIP" in normalized or "VIPGREEN" in normalized or "VIP GREEN" in normalized or "VIP GREEN PORT" in normalized:
+        return "VIP GREEN"
     if "HATECO" in normalized or "HHIT" in normalized:
         return "HATECO"
     if "NDV" in normalized or "NAM ĐÌNH VŨ" in normalized or "NAM DINH VU" in normalized:
         return "NDV"
-    if "CẢNG 2" in normalized or "CANG 2" in normalized or "PORT 2" in normalized:
-        return "Cảng 2"
-    if "CẢNG 3" in normalized or "CANG 3" in normalized or "PORT 3" in normalized:
-        return "Cảng 3"
     return None
 
 
@@ -167,16 +164,6 @@ def validate_jobs(jobs):
     return issues
 
 
-def _run_port_2(toolbar):
-    try:
-        port_2 = importlib.import_module("automation.port_2")
-    except ModuleNotFoundError as error:
-        if error.name != "automation.port_2":
-            raise
-        raise RuntimeError("Quy trình Cảng 2 chưa được cấu hình.") from error
-    port_2.run(toolbar)
-
-
 def _run_selected_jobs(jobs, toolbar):
     """Dispatch selected rows to workers in sheet order, grouped by port."""
     groups = {}
@@ -188,8 +175,7 @@ def _run_selected_jobs(jobs, toolbar):
         "HICT": lambda selected: hict.run(toolbar, selected),
         "NDV": lambda selected: ndv.run(toolbar, selected),
         "HATECO": lambda selected: hateco.run(toolbar, selected),
-        "Cảng 2": lambda selected: _run_port_2(toolbar),
-        "Cảng 3": lambda selected: port_3.run(toolbar),
+        "VIP GREEN": lambda selected: vipGreen.run(toolbar, selected),
     }
     ordered_ports = sorted(groups, key=lambda port: port == "HICT")
     for port in ordered_ports:

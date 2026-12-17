@@ -102,11 +102,11 @@ flowchart TD
 - **Bắt đầu từ:** Worker gọi hàm điều phối được tạo trong `main.py`.
 - **File / các hàm được gọi:**
   - `_run_selected_jobs(jobs, toolbar)` nhóm các dòng theo cảng.
-  - `_port_group(port)` nhận diện HICT, Cảng 2 hoặc Cảng 3.
+  - `_port_group(port)` nhận diện HICT, NDV hoặc HATECO.
   - Nếu là HICT, gọi `automation/hict.py` → `hict.run(toolbar, jobs)`.
 - **Dùng gì:** Giá trị trong cột Cảng của từng dòng Sheet.
-- **Hàm làm gì:** Chuyển nhóm công việc tới worker tương ứng. Cảng 2 và Cảng
-  3 hiện chỉ là placeholder; quy trình tự động đang được cấu hình cho HICT.
+- **Hàm làm gì:** Chuyển nhóm công việc tới worker tương ứng. Cảng 2, Cảng 3
+  và các giá trị chưa hỗ trợ bị từ chối ở bước validate trước khi mở toolbar.
 
 ### Bước 7: HICT đăng nhập và chờ xác thực nếu cần
 

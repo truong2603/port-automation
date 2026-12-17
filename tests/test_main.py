@@ -6,6 +6,7 @@ from main import (
     _matches_status,
     _port_group,
     _today_search_date,
+    validate_jobs,
 )
 
 
@@ -18,6 +19,22 @@ class PortRoutingTests(unittest.TestCase):
     def test_recognizes_hateco_port_names(self):
         self.assertEqual(_port_group("HATECO"), "HATECO")
         self.assertEqual(_port_group("Cảng HATECO"), "HATECO")
+
+    def test_recognizes_vip_green_port_names(self):
+        self.assertEqual(_port_group("VIP Green"), "VIP GREEN")
+        self.assertEqual(_port_group("Cảng VIP GREEN"), "VIP GREEN")
+
+    def test_does_not_recognize_unimplemented_port_names(self):
+        for port in ("Cảng 2", "CANG 2", "PORT 2", "Cảng 3", "CANG 3", "PORT 3"):
+            with self.subTest(port=port):
+                self.assertIsNone(_port_group(port))
+                issues = validate_jobs([{
+                    "row_number": 12,
+                    "booking": "BOOKING",
+                    "container": "CONTAINER",
+                    "port": port,
+                }])
+                self.assertTrue(any("chưa có quy trình" in issue for issue in issues))
 
 
 class DateSearchTests(unittest.TestCase):
