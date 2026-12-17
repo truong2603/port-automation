@@ -21,6 +21,7 @@ from common.helpers import (
 
 URL = "https://eport.vipgreenport.com.vn/"
 ERROR_SCREENSHOT = Path(__file__).with_name("vipgreen_error.png")
+OPTION_SELECT_TIMEOUT = 3000
 
 DATA = {
     "phone": "0866070919",
@@ -99,7 +100,7 @@ def select_option_or_manual(
 
     print(f"Đang chọn {field_name}: {requested_value or '(trống)'}")
     try:
-        field.select_option(option_value)
+        field.select_option(option_value, timeout=OPTION_SELECT_TIMEOUT)
         print(f"Đã tự chọn {field_name}.")
     except PlaywrightError as error:
         if page.is_closed():

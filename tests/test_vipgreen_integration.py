@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 from playwright.sync_api import Error as PlaywrightError
 
 from automation.vipGreen import (
+    OPTION_SELECT_TIMEOUT,
     build_booking_data,
     build_job_data,
     select_option_or_manual,
@@ -98,7 +99,10 @@ class VIPGreenOptionSelectionTests(unittest.TestCase):
             Mock(),
         )
 
-        field.select_option.assert_called_once_with("MAE")
+        field.select_option.assert_called_once_with(
+            "MAE",
+            timeout=OPTION_SELECT_TIMEOUT,
+        )
 
     @patch("automation.vipGreen.wait_for_user")
     @patch("builtins.print")
