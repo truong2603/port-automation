@@ -1,6 +1,7 @@
 import os
 import unicodedata
 from pathlib import Path
+import common.environment
 
 from playwright.sync_api import (
     Error as PlaywrightError,
@@ -22,17 +23,17 @@ from common.constants import SELECT_SEARCH_DELAY, TIMEOUT
 # 1. CẤU HÌNH NAM ĐÌNH VŨ - GEMadept SMARTPORT
 # =====================================================
 
-URL = "https://smartport.gemadept.com.vn/login"
+URL = os.getenv("SMARTPORT_URL", "https://smartport.gemadept.com.vn/login")
 STORAGE_STATE = Path("smartport_storage_state.json")
 
 DATA = {
     # Tài khoản và mật khẩu được lấy tự động khi chạy chương trình.
     # CAPTCHA được người dùng nhập trực tiếp trên trình duyệt.
-    "username": "0201816006",
-    "password": "0201816006",
+    "username": os.getenv("SMARTPORT_USERNAME", ""),
+    "password": os.getenv("SMARTPORT_PASSWORD", ""),
 
-    "shipper_represent": "truong",
-    "shipper_tel": "0866070919",
+    "shipper_represent": os.getenv("SMARTPORT_SHIPPER_REPRESENT", ""),
+    "shipper_tel": os.getenv("SMARTPORT_SHIPPER_TEL", ""),
 }
 
 PORT_OPTION_ALIASES = {

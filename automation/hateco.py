@@ -3,6 +3,7 @@ import os
 import re
 import unicodedata
 from pathlib import Path
+import common.environment
 
 from playwright.sync_api import (
     Error as PlaywrightError,
@@ -19,7 +20,7 @@ from common.helpers import (
 )
 
 
-URL = "https://eport.hhit.com.vn/login"
+URL = os.getenv("HATECO_URL", "https://eport.hhit.com.vn/login")
 ERROR_SCREENSHOT = Path(__file__).with_name("hateco_error.png")
 
 CONTAINER_TYPES = {
@@ -58,8 +59,8 @@ PORT_OPTIONS = {
 
 
 def get_login_credentials() -> tuple[str, str]:
-    username = os.getenv("HATECO_USERNAME", "0201816006").strip()
-    password = os.getenv("HATECO_PASSWORD", "Ngabonghp123@")
+    username = os.getenv("HATECO_USERNAME", "").strip()
+    password = os.getenv("HATECO_PASSWORD", "")
     if not password:
         password = getpass.getpass("Nhập mật khẩu ePort HATECO: ")
     if not username or not password:

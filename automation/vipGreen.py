@@ -1,6 +1,7 @@
 import os
 import unicodedata
 from pathlib import Path
+import common.environment
 
 from playwright.sync_api import (
     Playwright,
@@ -19,12 +20,12 @@ from common.helpers import (
 )
 
 
-URL = "https://eport.vipgreenport.com.vn/"
+URL = os.getenv("VIPGREEN_URL", "https://eport.vipgreenport.com.vn/")
 ERROR_SCREENSHOT = Path(__file__).with_name("vipgreen_error.png")
 OPTION_SELECT_TIMEOUT = 3000
 
 DATA = {
-    "phone": "0866070919",
+    "phone": os.getenv("VIPGREEN_PHONE", ""),
     "cargo_type": "GP",
 }
 
@@ -40,8 +41,8 @@ TERMINAL_OPTIONS = {
 
 
 def get_login_credentials() -> tuple[str, str]:
-    username = os.getenv("VIPGREEN_USERNAME", "louis_vu@hoangtruongphat.com").strip()
-    password = os.getenv("VIPGREEN_PASSWORD", "123456").strip()
+    username = os.getenv("VIPGREEN_USERNAME", "").strip()
+    password = os.getenv("VIPGREEN_PASSWORD", "").strip()
     if not username or not password:
         raise ValueError(
             "Chưa cấu hình đăng nhập tự động. Hãy đặt biến môi trường "

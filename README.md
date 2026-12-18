@@ -16,7 +16,9 @@
 | `common/helpers.py` | Các helper dùng chung: điền/chọn trường, checkpoint, chờ người dùng, xử lý can thiệp thủ công, chụp ảnh lỗi và theo dõi popup. |
 | `common/constants.py` | Thời hạn chờ mặc định của Playwright và độ trễ tìm kiếm danh sách. |
 | `config/hict_config.py` | URL HICT, thông tin đăng nhập và các giá trị mặc định của biểu mẫu. |
-| `requirements.txt` | Khai báo Playwright và các thư viện Google Sheets OAuth/API. Tkinter thường được cung cấp cùng bản Python trên Windows. |
+| `requirements.txt` | Khai báo Playwright, python-dotenv và các thư viện Google Sheets OAuth/API. Tkinter thường được cung cấp cùng bản Python trên Windows. |
+| `.env` | Tệp cấu hình nội bộ chứa tài khoản, mật khẩu và link; tệp này bị `.gitignore` bỏ qua và không được commit. |
+| `.env.example` | Mẫu tên biến môi trường, không chứa giá trị bí mật thực tế. |
 | `automation/__init__.py`, `common/__init__.py`, `config/__init__.py` | Đánh dấu các thư mục là Python package và mô tả ngắn mục đích của từng package. |
 
 Các hàm Python có docstring giải thích mục đích, hành vi và một số trường hợp lỗi. Phần ghi chú trong từng file mô tả các quyết định quan trọng hơn; README này cung cấp bản đồ tổng thể thay vì lặp lại toàn bộ mã.
@@ -51,6 +53,20 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m playwright install chromium
 ```
+
+## Thiết lập tệp `.env`
+
+Sao chép `.env.example` thành `.env`, rồi điền thông tin tài khoản, mật khẩu
+và link các cảng/bãi:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+```
+
+Các giá trị trong `.env` được nạp tự động khi chương trình khởi động. Tệp
+`.env` đã được thêm vào `.gitignore` nên không nên commit hoặc chia sẻ. Có thể
+sao chép `.env.example` để dùng làm mẫu trên máy khác mà không công khai bí mật.
 
 ## Thiết lập Google Sheets
 

@@ -2,5 +2,9 @@ credentials.json
 credentials.json.*
 automation_error.png
 automation/hateco_error.png
+.env
+.env.*
+!.env.example
+smartport_storage_state.json
 __pycache__/
 .venv/

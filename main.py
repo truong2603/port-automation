@@ -5,6 +5,7 @@ import os
 import tkinter as tk
 from datetime import datetime
 from tkinter import messagebox, ttk
+import common.environment
 
 from automation import NDV as ndv, hateco, hict, vipGreen
 from common.google_sheet import list_month_sheets, read_month_jobs
@@ -15,10 +16,7 @@ from config.hict_config import DATA
 PORT_FILTERS = ("Tất cả", "HICT", "NDV", "HATECO", "VIP GREEN")
 STATUS_FILTERS = ("Tất cả", "Hoàn thành", "Chưa hoàn thành")
 DATE_FORMATS = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d", "%d/%m/%Y", "%d/%m/%y")
-DEFAULT_SHEET_URL = (
-    "https://docs.google.com/spreadsheets/d/1QKWLK7m7F3JmHQ8calLS42gok_EyeQUHHt9yVPfv_Qg/"
-    "edit?gid=847438144#gid=847438144"
-)
+DEFAULT_SHEET_URL = os.getenv("GOOGLE_SHEET_URL", "")
 
 
 class RoundedInput(tk.Canvas):

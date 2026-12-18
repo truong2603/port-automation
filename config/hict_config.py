@@ -6,19 +6,18 @@ không thuộc về Booking/Container.
 """
 
 import os
+import common.environment
 
 # URL cổng điện tử HICT.
-URL = "https://eport.hict.net.vn/"
+URL = os.getenv("HICT_URL", "https://eport.hict.net.vn/")
 
 # Dữ liệu mà automation/hict.py dùng để điền biểu mẫu.
 DATA = {
     # Tên tài khoản; có thể thay bằng biến môi trường HICT_USERNAME.
-    "username": os.getenv("HICT_USERNAME", "0201816006"),
-    # Lưu ý: hiện có fallback mật khẩu ghi trực tiếp trong source.
-    # Biến HICT_PASSWORD sẽ thay thế fallback nếu được thiết lập.
-    "password": os.getenv("HICT_PASSWORD", "Hict@123"),
+    "username": os.getenv("HICT_USERNAME", ""),
+    "password": os.getenv("HICT_PASSWORD", ""),
     
     # Giá trị HICT mặc định; có thể chỉnh sau khi cần.
-    "operation": "HBCX - HẠ BÃI CHỜ XUẤT TÀU",
-    "certified_place": "CHUHANG",
+    "operation": os.getenv("HICT_OPERATION", "HBCX - HẠ BÃI CHỜ XUẤT TÀU"),
+    "certified_place": os.getenv("HICT_CERTIFIED_PLACE", "CHUHANG"),
 }
